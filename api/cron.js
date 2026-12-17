@@ -35,6 +35,7 @@ module.exports = async function handler(req, res) {
         await sb.from('chat_messages').insert({
           channel: 'system',
           sender_id: 'cron',
+          sender_name: 'Scheduler',
           role: 'assistant',
           content: noticeText,
           is_ai_reply: false

@@ -1,15 +1,14 @@
-# Personal AI Assistant (Vercel + Supabase + Secured WhatsApp)
+# ChatFlow Personal AI & WhatsApp Dashboard (v3 - Vercel + Supabase)
 
-## Security Architecture
-- **Supabase Keys stay in Vercel only** (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
-- **Strict Row Level Security (RLS):** All 6 Supabase tables block public/anon access.
-- **AES-256-GCM Encryption at Rest:** Your LLM API Key, WhatsApp Access Token, and Meta App Secret are encrypted before saving to Supabase and never returned in plain text to the browser.
-- **HttpOnly Signed Admin Session + 5-Attempt IP Lockout:** Protects `/admin.html` against brute-force attacks.
-- **WhatsApp Protection:** Cryptographic `X-Hub-Signature-256` webhook verification + `Owner Only` / `Whitelist` mode so nobody else can access or trigger your WhatsApp bot.
-- **Editable AI Reply Tag:** Automatically tags AI replies below the message (`Reply by personal assistant`, editable from Admin Panel) on both Web and WhatsApp.
+## Key Features
+- **Dedicated Login Page (`/login.html`):** Full dashboard and all chats are locked behind your Admin Password with HttpOnly signed sessions and 5-attempt IP lockout.
+- **ChatFlow Dashboard UI + WhatsApp-Style Chat Interface:** Live KPIs, WhatsApp-style chat bubbles with double-ticks, timestamps, and editable AI Reply Tag (`Reply by personal assistant`).
+- **All Chats Inbox (`All Chats (WP)`):** View every WhatsApp & Web conversation in a WhatsApp-Web-style split screen, block spammers, and send manual WhatsApp replies directly from the dashboard.
+- **Anyone Can Message Your WhatsApp:** Defaults to Public mode (with Blocklist, Whitelist, or Owner-Only toggle) while keeping your dashboard & API keys 100% private.
+- **Customizable Non-Text File Auto-Reply:** Automatically replies with your custom message when anyone sends images, voice notes, videos, PDFs, or stickers.
+- **AI Provider, Encrypted API Key & Model Selector:** Configure OpenRouter, OpenAI, Google Gemini, Groq, DeepSeek, or Custom endpoints and choose your reply model right from the **AI & Models** tab.
 
-## Quick Deploy
-1. Run `supabase_schema.sql` in Supabase -> SQL Editor.
-2. Push this folder to GitHub and import into Vercel.
-3. Add the 5 variables from `.env.example` in Vercel -> Project Settings -> Environment Variables.
-4. Redeploy and open `https://your-site.vercel.app/admin.html` to enter your AI & WhatsApp settings.
+## Upgrade Steps (from v2)
+1. Run the updated `supabase_schema.sql` in Supabase -> SQL Editor (safe upgrade; preserves existing data).
+2. Replace your GitHub repo files with this folder and push to `main` (your 5 Vercel Environment Variables stay exactly the same!).
+3. Open your Vercel URL -> sign in at `/login.html`.

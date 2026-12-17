@@ -1,116 +1,584 @@
-const chatEl = document.getElementById('chat');
-const usageEl = document.getElementById('usage');
-const badgeEl = document.getElementById('statusBadge');
-const formEl = document.getElementById('chatForm');
-const inputEl = document.getElementById('msgInput');
-const sendBtn = document.getElementById('sendBtn');
+const PROVIDER_PRESETS = {
+  openrouter: {
+    url: 'https://openrouter.ai/api/v1',
+    models: [
+      'openai/gpt-4o-mini',
+      'google/gemini-2.0-flash-001',
+      'anthropic/claude-3.5-sonnet',
+      'deepseek/deepseek-chat',
+      'meta-llama/llama-3.3-70b-instruct',
+      'openai/gpt-4o'
+    ]
+  },
+  openai: {
+    url: 'https://api.openai.com/v1',
+    models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'o3-mini']
+  },
+  gemini: {
+    url: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    models: ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-pro']
+  },
+  groq: {
+    url: 'https://api.groq.com/openai/v1',
+    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768']
+  },
+  deepseek: {
+    url: 'https://api.deepseek.com/v1',
+    models: ['deepseek-chat', 'deepseek-reasoner']
+  },
+  custom: {
+    url: '',
+    models: []
+  }
+};
 
-let chatPin = sessionStorage.getItem('chat_pin') || '';
-let lastRenderKey = '';
+let state = {
+  settings: {},
+  conversations: [],
+  activeThread: null
+};
 
-function getHeaders() {
-  const h = { 'Content-Type': 'application/json' };
-  if (chatPin) h['x-chat-pin'] = chatPin;
-  return h;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 2800);
 }
 
-function updateHeader(data) {
-  if (typeof data.usageCount === 'number') {
-    usageEl.textContent = `${data.usageCount}/${data.maxDailyMessages} msgs today`;
+async function api(url, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(url, opts);
+  if (res.status === 401) {
+    window.location.replace('/login.html');
+    throw new Error('Unauthorized');
   }
-  if (data.status) {
-    badgeEl.textContent = data.status;
-    badgeEl.className = `badge ${data.status}`;
-  }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
 }
 
-function createMessageElement(role, text, aiTag) {
+function formatTime(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function createWpBubble(msg, isDashboardTest = false) {
+  // In WhatsApp Inbox: user message = incoming (left, white), assistant = outgoing (right, green)
+  // In Personal Test Chat: user = outgoing (right, green), assistant = incoming (left, white)
+  const isOutgoing = isDashboardTest ? msg.role === 'user' : msg.role === 'assistant';
   const wrap = document.createElement('div');
-  wrap.className = `msg-wrap ${role}`;
+  wrap.className = `wp-bubble-wrap ${isOutgoing ? 'outgoing' : 'incoming'}`;
 
   const bubble = document.createElement('div');
-  bubble.className = `msg ${role}`;
-  bubble.textContent = text;
-  wrap.appendChild(bubble);
+  bubble.className = 'wp-bubble';
 
-  if (role === 'assistant' && aiTag) {
+  const textNode = document.createElement('div');
+  textNode.textContent = msg.content;
+  bubble.appendChild(textNode);
+
+  if (msg.role === 'assistant' && msg.is_ai_reply && msg.ai_tag_used) {
     const tag = document.createElement('div');
-    tag.className = 'ai-tag';
-    tag.textContent = aiTag;
-    wrap.appendChild(tag);
+    tag.className = 'wp-ai-tag';
+    tag.textContent = msg.ai_tag_used;
+    bubble.appendChild(tag);
   }
+
+  const meta = document.createElement('div');
+  meta.className = 'wp-meta';
+  meta.innerHTML = `${formatTime(msg.created_at)}${isOutgoing ? ' <i class="fas fa-check-double wp-ticks"></i>' : ''}`;
+  bubble.appendChild(meta);
+
+  wrap.appendChild(bubble);
   return wrap;
 }
 
-function renderMessages(messages) {
-  const key = messages.map(m => m.id).join(',');
-  if (key === lastRenderKey) return;
-  lastRenderKey = key;
-
-  chatEl.innerHTML = '';
-  for (const m of messages) {
-    chatEl.appendChild(
-      createMessageElement(m.role, m.content, m.is_ai_reply ? m.ai_tag_used : '')
-    );
-  }
-  chatEl.scrollTop = chatEl.scrollHeight;
+function switchTab(tabId) {
+  document.querySelectorAll('.nav-item').forEach(n => {
+    n.classList.toggle('active', n.dataset.tab === tabId);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => {
+    p.classList.toggle('active', p.id === `tab-${tabId}`);
+  });
 }
 
-async function loadChat() {
-  try {
-    const res = await fetch('/api/chat', { headers: getHeaders() });
-    if (res.status === 401) {
-      const entered = prompt('This chat is protected. Enter Chat PIN:');
-      if (entered) {
-        chatPin = entered;
-        sessionStorage.setItem('chat_pin', chatPin);
-        return loadChat();
-      }
-      return;
-    }
-    if (!res.ok) return;
-    const data = await res.json();
-    updateHeader(data);
-    renderMessages(data.messages || []);
-  } catch (err) {
-    console.error('Load error:', err);
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => switchTab(item.dataset.tab));
+});
+document.querySelectorAll('[data-jump]').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.jump));
+});
+document.getElementById('goAllChatsBtn').onclick = () => switchTab('conversations');
+
+function populateModelDropdown(provider, currentModel) {
+  const sel = document.getElementById('modelPresetSelect');
+  sel.innerHTML = '';
+  const preset = PROVIDER_PRESETS[provider] || PROVIDER_PRESETS.openrouter;
+  preset.models.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m;
+    opt.textContent = m;
+    sel.appendChild(opt);
+  });
+  const customOpt = document.createElement('option');
+  customOpt.value = '__custom__';
+  customOpt.textContent = 'Custom Model ID (type below)';
+  sel.appendChild(customOpt);
+
+  if (preset.models.includes(currentModel)) {
+    sel.value = currentModel;
+  } else {
+    sel.value = '__custom__';
   }
 }
 
-formEl.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const text = inputEl.value.trim();
-  if (!text) return;
+document.getElementById('llm_provider').addEventListener('change', (e) => {
+  const prov = e.target.value;
+  const preset = PROVIDER_PRESETS[prov];
+  if (preset?.url) document.getElementById('llm_base_url').value = preset.url;
+  populateModelDropdown(prov, preset?.models?.[0] || '');
+  if (preset?.models?.[0]) document.getElementById('llm_model').value = preset.models[0];
+});
 
-  inputEl.value = '';
-  sendBtn.disabled = true;
-  chatEl.appendChild(createMessageElement('user', text, ''));
-  chatEl.scrollTop = chatEl.scrollHeight;
-
-  try {
-    const res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ message: text })
-    });
-    const data = await res.json();
-    chatEl.appendChild(
-      createMessageElement('assistant', data.reply || 'No reply.', data.isAiReply ? data.aiTag : '')
-    );
-    chatEl.scrollTop = chatEl.scrollHeight;
-    updateHeader(data);
-    lastRenderKey = '';
-  } catch {
-    chatEl.appendChild(createMessageElement('assistant', 'Network error. Please retry.', ''));
-  } finally {
-    sendBtn.disabled = false;
-    inputEl.focus();
+document.getElementById('modelPresetSelect').addEventListener('change', (e) => {
+  if (e.target.value !== '__custom__') {
+    document.getElementById('llm_model').value = e.target.value;
   }
 });
 
-// Idle-friendly polling (only when tab is visible)
-setInterval(() => {
-  if (!document.hidden) loadChat();
-}, 25000);
+function renderContacts(filter = '') {
+  const list = document.getElementById('contactList');
+  list.innerHTML = '';
+  const q = filter.toLowerCase();
+  const filtered = state.conversations.filter(
+    c =>
+      (c.sender_name || '').toLowerCase().includes(q) ||
+      (c.sender_id || '').toLowerCase().includes(q) ||
+      (c.last_message || '').toLowerCase().includes(q)
+  );
 
-loadChat();
+  if (!filtered.length) {
+    list.innerHTML = '<div style="padding:20px;text-align:center;color:#94a3b8;font-size:13px;">No conversations yet.</div>';
+    return;
+  }
+
+  filtered.forEach(c => {
+    const div = document.createElement('div');
+    const isActive =
+      state.activeThread &&
+      state.activeThread.sender_id === c.sender_id &&
+      state.activeThread.channel === c.channel;
+    div.className = `wp-contact-item ${isActive ? 'active' : ''}`;
+
+    const isWp = c.channel === 'whatsapp';
+    const initials = (c.sender_name || c.sender_id || '?').slice(0, 2).toUpperCase();
+    div.innerHTML = `
+      <div class="chat-avatar" style="background:${isWp ? '#00a884' : '#4f46e5'};flex-shrink:0;">
+        ${isWp ? '<i class="fab fa-whatsapp"></i>' : initials}
+      </div>
+      <div class="wp-contact-info">
+        <div class="wp-contact-top">
+          <span class="wp-contact-name">${c.sender_name || c.sender_id}</span>
+          <span class="wp-contact-time">${formatTime(c.last_time)}</span>
+        </div>
+        <div class="wp-contact-preview">${c.last_message}</div>
+      </div>
+    `;
+    div.onclick = () => openThread(c);
+    list.appendChild(div);
+  });
+}
+
+async function openThread(contact) {
+  state.activeThread = contact;
+  renderContacts(document.getElementById('contactSearch').value);
+
+  const isWp = contact.channel === 'whatsapp';
+  document.getElementById('inboxTitle').textContent = contact.sender_name || contact.sender_id;
+  document.getElementById('inboxSub').textContent = isWp
+    ? `WhatsApp · +${contact.sender_id}`
+    : `Web Test Chat · ${contact.sender_id}`;
+  document.getElementById('inboxAvatar').style.background = isWp ? '#00a884' : '#4f46e5';
+  document.getElementById('inboxAvatar').innerHTML = isWp
+    ? '<i class="fab fa-whatsapp"></i>'
+    : '<i class="fas fa-globe"></i>';
+  document.getElementById('blockContactBtn').style.display = isWp ? 'inline-flex' : 'none';
+  document.getElementById('inboxReplyBar').style.display = isWp ? 'flex' : 'none';
+
+  const box = document.getElementById('inboxMessages');
+  box.innerHTML = '<div style="margin:auto;color:#667781;">Loading chat...</div>';
+
+  try {
+    const data = await api(
+      `/api/admin?thread=${encodeURIComponent(contact.sender_id)}&channel=${encodeURIComponent(contact.channel)}`
+    );
+    box.innerHTML = '';
+    (data.messages || []).forEach(m => box.appendChild(createWpBubble(m, false)));
+    box.scrollTop = box.scrollHeight;
+  } catch (err) {
+    box.innerHTML = `<div style="margin:auto;color:#ef4444;">${err.message}</div>`;
+  }
+}
+
+document.getElementById('contactSearch').addEventListener('input', (e) => {
+  renderContacts(e.target.value);
+});
+
+document.getElementById('manualWpSendBtn').onclick = async () => {
+  if (!state.activeThread || state.activeThread.channel !== 'whatsapp') return;
+  const input = document.getElementById('manualWpInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  try {
+    await api('/api/admin', 'POST', {
+      action: 'send_manual_wp',
+      payload: {
+        to: state.activeThread.sender_id,
+        sender_name: state.activeThread.sender_name,
+        message: text
+      }
+    });
+    toast('Sent to WhatsApp!');
+    await openThread(state.activeThread);
+  } catch (err) {
+    toast('WP Error: ' + err.message);
+  }
+};
+
+document.getElementById('manualWpInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') document.getElementById('manualWpSendBtn').click();
+});
+
+document.getElementById('blockContactBtn').onclick = async () => {
+  if (!state.activeThread) return;
+  if (!confirm(`Block ${state.activeThread.sender_id} from messaging your bot?`)) return;
+  try {
+    await api('/api/admin', 'POST', {
+      action: 'block_number',
+      payload: { number: state.activeThread.sender_id }
+    });
+    toast('Number blocked.');
+    loadDashboard();
+  } catch (err) {
+    toast(err.message);
+  }
+};
+
+async function loadTestChat() {
+  const data = await api('/api/chat');
+  const box = document.getElementById('testMessages');
+  box.innerHTML = '';
+  if (!data.messages?.length) {
+    box.innerHTML = '<div style="margin:auto;color:#667781;font-size:13.5px;">Send a message or click the paperclip to test your Personal AI Assistant!</div>';
+    return;
+  }
+  data.messages.forEach(m => box.appendChild(createWpBubble(m, true)));
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendTestMessage(isNonText = false, mediaType = '') {
+  const input = document.getElementById('testMsgInput');
+  const text = isNonText ? '' : input.value.trim();
+  if (!isNonText && !text) return;
+  if (!isNonText) input.value = '';
+
+  const box = document.getElementById('testMessages');
+  box.appendChild(
+    createWpBubble(
+      {
+        role: 'user',
+        content: isNonText ? `[Sent ${mediaType}]` : text,
+        created_at: new Date().toISOString()
+      },
+      true
+    )
+  );
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    const data = await api('/api/chat', 'POST', { message: text, isNonText, mediaType });
+    box.appendChild(
+      createWpBubble(
+        {
+          role: 'assistant',
+          content: data.reply,
+          is_ai_reply: data.isAiReply,
+          ai_tag_used: data.aiTag,
+          created_at: new Date().toISOString()
+        },
+        true
+      )
+    );
+    box.scrollTop = box.scrollHeight;
+    document.getElementById('kpiUsage').textContent = `${data.usageCount} / ${data.maxDailyMessages}`;
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+document.getElementById('testSendBtn').onclick = () => sendTestMessage(false);
+document.getElementById('testMsgInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') sendTestMessage(false);
+});
+document.getElementById('testAttachBtn').onclick = () => document.getElementById('testFileInput').click();
+document.getElementById('testFileInput').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  e.target.value = '';
+  sendTestMessage(true, file.type?.split('/')[0] || 'document');
+});
+
+async function loadDashboard() {
+  const data = await api('/api/admin');
+  document.body.classList.remove('auth-loading');
+
+  const s = data.settings;
+  state.settings = s;
+  state.conversations = data.conversations || [];
+
+  // Header & Status
+  document.getElementById('headerBotName').textContent = s.bot_name || 'Personal Assistant';
+  document.getElementById('chatHeaderTitle').textContent = `${s.bot_name || 'Personal Assistant'} (Test Chat)`;
+  const st = data.status || 'online';
+  document.getElementById('statusDot').className = `status-dot ${st === 'online' ? '' : st}`;
+  document.getElementById('chatSubDot').className = `status-dot ${st === 'online' ? '' : st}`;
+  document.getElementById('statusText').textContent = `Bot ${st.charAt(0).toUpperCase() + st.slice(1)}`;
+  document.getElementById('chatSubText').textContent = `${st.toUpperCase()} · WhatsApp Style Preview`;
+  document.getElementById('quickStatusNote').textContent =
+    st === 'online'
+      ? 'Bot is active and replying to messages.'
+      : st === 'paused'
+      ? 'Bot is paused manually.'
+      : 'Bot is currently outside scheduled hours.';
+
+  // KPIs
+  document.getElementById('kpiTotalMsgs').textContent = data.kpis.totalMessages;
+  document.getElementById('kpiUsage').textContent = `${data.kpis.todayUsage} / ${data.kpis.maxDailyMessages}`;
+  document.getElementById('kpiContacts').textContent = data.kpis.activeContacts;
+  document.getElementById('kpiModel').textContent = data.kpis.currentModel || 'Not set';
+
+  // Quick controls
+  document.getElementById('quickBotToggle').classList.toggle('active', Boolean(s.bot_enabled));
+  document.getElementById('quickSchedToggle').classList.toggle('active', s.schedule_enabled !== false);
+  document.getElementById('quickOpenTime').value = s.open_time || '09:00';
+  document.getElementById('quickCloseTime').value = s.close_time || '22:00';
+
+  // AI & Models Tab
+  document.getElementById('llm_provider').value = s.llm_provider || 'openrouter';
+  document.getElementById('llm_base_url').value = s.llm_base_url || '';
+  document.getElementById('llm_model').value = s.llm_model || '';
+  document.getElementById('backup_llm_model').value = s.backup_llm_model || '';
+  populateModelDropdown(s.llm_provider || 'openrouter', s.llm_model || '');
+  document.getElementById('llmKeyStatus').textContent = s.llm_api_key_masked ? `(Saved: ${s.llm_api_key_masked})` : '(Not set)';
+  document.getElementById('llm_api_key').value = '';
+  document.getElementById('system_prompt').value = s.system_prompt || '';
+  document.getElementById('ai_memory').value = s.ai_memory || '';
+  document.getElementById('max_daily_messages').value = s.max_daily_messages;
+  document.getElementById('max_tokens').value = s.max_tokens;
+  document.getElementById('history_window').value = s.history_window;
+
+  // Replies & Tags Tab
+  document.getElementById('bot_name').value = s.bot_name || 'Personal Assistant';
+  document.getElementById('showAiTagToggle').classList.toggle('active', Boolean(s.show_ai_tag));
+  document.getElementById('ai_reply_tag').value = s.ai_reply_tag || 'Reply by personal assistant';
+  document.getElementById('non_text_reply').value = s.non_text_reply || '';
+  document.getElementById('offline_reply').value = s.offline_reply || '';
+
+  // WhatsApp Tab
+  document.getElementById('wpEnabledToggle').classList.toggle('active', Boolean(s.wp_enabled));
+  document.getElementById('wp_security_mode').value = s.wp_security_mode || 'public';
+  document.getElementById('wp_owner_number').value = s.wp_owner_number || '';
+  document.getElementById('wp_blocked_numbers').value = s.wp_blocked_numbers || '';
+  document.getElementById('wp_allowed_numbers').value = s.wp_allowed_numbers || '';
+  document.getElementById('wp_phone_number_id').value = s.wp_phone_number_id || '';
+  document.getElementById('wp_verify_token').value = s.wp_verify_token || '';
+  document.getElementById('wpTokenStatus').textContent = s.wp_access_token_masked ? `(Saved: ${s.wp_access_token_masked})` : '(Not set)';
+  document.getElementById('wpSecretStatus').textContent = s.wp_app_secret_masked ? `(Saved: ${s.wp_app_secret_masked})` : '(Not set)';
+  document.getElementById('wp_access_token').value = '';
+  document.getElementById('wp_app_secret').value = '';
+  document.getElementById('webhookUrl').textContent = `${window.location.origin}/api/whatsapp-webhook`;
+
+  // FAQs
+  const faqList = document.getElementById('faqList');
+  faqList.innerHTML = '';
+  (data.faqs || []).forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.innerHTML = `<span><strong>"${f.trigger_text}"</strong> → ${f.answer_text}</span>`;
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-danger';
+    btn.style.padding = '5px 10px';
+    btn.textContent = 'Delete';
+    btn.onclick = async () => {
+      await api('/api/admin', 'POST', { action: 'delete_faq', payload: { id: f.id } });
+      loadDashboard();
+    };
+    div.appendChild(btn);
+    faqList.appendChild(div);
+  });
+
+  // Notifications
+  const notifList = document.getElementById('notifList');
+  notifList.innerHTML = '';
+  (data.notifications || []).forEach(n => {
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.innerHTML = `<span><strong>${n.time_hhmm}</strong> — ${n.message_text} ${n.send_to_whatsapp ? '📱(WP)' : ''}</span>`;
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-danger';
+    btn.style.padding = '5px 10px';
+    btn.textContent = 'Delete';
+    btn.onclick = async () => {
+      await api('/api/admin', 'POST', { action: 'delete_notification', payload: { id: n.id } });
+      loadDashboard();
+    };
+    div.appendChild(btn);
+    notifList.appendChild(div);
+  });
+
+  // Security Logs
+  const logList = document.getElementById('logList');
+  logList.innerHTML = '';
+  (data.logs || []).slice(0, 12).forEach(l => {
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.innerHTML = `<span><strong>${l.event_type}</strong> (${l.ip_address}) — ${l.details}</span><span class="text-muted">${new Date(l.created_at).toLocaleString()}</span>`;
+    logList.appendChild(div);
+  });
+
+  renderContacts(document.getElementById('contactSearch').value);
+}
+
+async function savePartial(payload, msg = 'Saved!') {
+  try {
+    await api('/api/admin', 'POST', { action: 'save_settings', payload });
+    toast(msg);
+    await loadDashboard();
+  } catch (err) {
+    toast('Error: ' + err.message);
+  }
+}
+
+// Toggle & Save Handlers
+document.getElementById('quickBotToggle').onclick = () =>
+  savePartial({ bot_enabled: !state.settings.bot_enabled }, 'Bot status updated!');
+document.getElementById('quickOpenBtn').onclick = () => savePartial({ bot_enabled: true }, 'Bot Opened!');
+document.getElementById('quickCloseBtn').onclick = () => savePartial({ bot_enabled: false }, 'Bot Paused!');
+document.getElementById('quickSchedToggle').onclick = () => {
+  document.getElementById('quickSchedToggle').classList.toggle('active');
+};
+document.getElementById('quickSaveSchedBtn').onclick = () =>
+  savePartial(
+    {
+      open_time: document.getElementById('quickOpenTime').value,
+      close_time: document.getElementById('quickCloseTime').value,
+      schedule_enabled: document.getElementById('quickSchedToggle').classList.contains('active')
+    },
+    'Schedule saved!'
+  );
+
+document.getElementById('showAiTagToggle').onclick = () => {
+  document.getElementById('showAiTagToggle').classList.toggle('active');
+};
+document.getElementById('wpEnabledToggle').onclick = () => {
+  document.getElementById('wpEnabledToggle').classList.toggle('active');
+};
+
+document.getElementById('saveAiBtn').onclick = () =>
+  savePartial(
+    {
+      llm_provider: document.getElementById('llm_provider').value,
+      llm_base_url: document.getElementById('llm_base_url').value,
+      llm_api_key: document.getElementById('llm_api_key').value,
+      llm_model: document.getElementById('llm_model').value,
+      backup_llm_model: document.getElementById('backup_llm_model').value,
+      system_prompt: document.getElementById('system_prompt').value,
+      ai_memory: document.getElementById('ai_memory').value,
+      max_daily_messages: Number(document.getElementById('max_daily_messages').value),
+      max_tokens: Number(document.getElementById('max_tokens').value),
+      history_window: Number(document.getElementById('history_window').value)
+    },
+    'AI & Model settings saved & encrypted!'
+  );
+
+document.getElementById('saveConfigBtn').onclick = () =>
+  savePartial(
+    {
+      bot_name: document.getElementById('bot_name').value,
+      show_ai_tag: document.getElementById('showAiTagToggle').classList.contains('active'),
+      ai_reply_tag: document.getElementById('ai_reply_tag').value,
+      non_text_reply: document.getElementById('non_text_reply').value,
+      offline_reply: document.getElementById('offline_reply').value
+    },
+    'Reply & Tag settings saved!'
+  );
+
+document.getElementById('saveWpBtn').onclick = () =>
+  savePartial(
+    {
+      wp_enabled: document.getElementById('wpEnabledToggle').classList.contains('active'),
+      wp_security_mode: document.getElementById('wp_security_mode').value,
+      wp_owner_number: document.getElementById('wp_owner_number').value,
+      wp_blocked_numbers: document.getElementById('wp_blocked_numbers').value,
+      wp_allowed_numbers: document.getElementById('wp_allowed_numbers').value,
+      wp_phone_number_id: document.getElementById('wp_phone_number_id').value,
+      wp_verify_token: document.getElementById('wp_verify_token').value,
+      wp_access_token: document.getElementById('wp_access_token').value,
+      wp_app_secret: document.getElementById('wp_app_secret').value
+    },
+    'WhatsApp config saved & encrypted!'
+  );
+
+document.getElementById('testWpBtn').onclick = async () => {
+  try {
+    await api('/api/admin', 'POST', { action: 'test_whatsapp' });
+    toast('Test WhatsApp sent to Owner Number!');
+  } catch (err) {
+    toast('WP Error: ' + err.message);
+  }
+};
+
+document.getElementById('addFaqBtn').onclick = async () => {
+  const trigger = document.getElementById('faqTrigger').value.trim();
+  const answer = document.getElementById('faqAnswer').value.trim();
+  if (!trigger || !answer) return toast('Enter trigger & answer');
+  await api('/api/admin', 'POST', { action: 'add_faq', payload: { trigger, answer } });
+  document.getElementById('faqTrigger').value = '';
+  document.getElementById('faqAnswer').value = '';
+  toast('FAQ added!');
+  loadDashboard();
+};
+
+document.getElementById('addNotifBtn').onclick = async () => {
+  const time = document.getElementById('notifTime').value;
+  const message = document.getElementById('notifMsg').value.trim();
+  const send_to_whatsapp = document.getElementById('notifWp').checked;
+  if (!time || !message) return toast('Enter time & message');
+  await api('/api/admin', 'POST', { action: 'add_notification', payload: { time, message, send_to_whatsapp } });
+  document.getElementById('notifMsg').value = '';
+  toast('Notification scheduled!');
+  loadDashboard();
+};
+
+document.getElementById('clearChatBtn').onclick = async () => {
+  if (!confirm('Clear all chat history from Supabase?')) return;
+  await api('/api/admin', 'POST', { action: 'clear_chat' });
+  toast('All chat history cleared.');
+  loadDashboard();
+  loadTestChat();
+};
+
+document.getElementById('refreshAllBtn').onclick = () => {
+  loadDashboard();
+  loadTestChat();
+  toast('Refreshed!');
+};
+
+document.getElementById('logoutBtn').onclick = async () => {
+  await fetch('/api/admin-logout', { method: 'POST' });
+  window.location.replace('/login.html');
+};
+
+// Initial Load
+Promise.all([loadDashboard(), loadTestChat()]).catch(() => {});

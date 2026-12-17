@@ -1,7 +1,7 @@
 {
-  "name": "personal-ai-chatbot-vercel",
-  "version": "2.0.0",
-  "description": "Secured Personal AI Chatbot for Vercel + Supabase + WhatsApp Cloud API",
+  "name": "personal-ai-chatbot-v3",
+  "version": "3.0.0",
+  "description": "Personal AI Chatbot Dashboard (Vercel + Supabase + WhatsApp Cloud API)",
   "private": true,
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1"

@@ -1,17 +1,15 @@
+const { isAdminAuthenticated } = require('../lib/security');
 const { getSupabase, getSettings } = require('../lib/supabase');
 const { getBotStatus, getTodayUsage, processIncomingMessage } = require('../lib/ai');
 
 module.exports = async function handler(req, res) {
+  // Dashboard & personal test chat require owner login
+  if (!isAdminAuthenticated(req)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
   try {
     const settings = await getSettings();
-
-    // Optional Web Chat PIN Lock (if configured in Admin Panel)
-    if (settings.web_chat_pin) {
-      const providedPin = String(req.headers['x-chat-pin'] || '');
-      if (providedPin !== settings.web_chat_pin) {
-        return res.status(401).json({ error: 'PIN_REQUIRED' });
-      }
-    }
 
     if (req.method === 'GET') {
       const sb = getSupabase();
@@ -21,7 +19,7 @@ module.exports = async function handler(req, res) {
         .select('id, role, content, is_ai_reply, ai_tag_used, channel, created_at')
         .in('channel', ['web', 'system'])
         .order('id', { ascending: false })
-        .limit(50);
+        .limit(60);
 
       return res.status(200).json({
         messages: (messages || []).reverse(),
@@ -32,22 +30,21 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
+      const isNonText = Boolean(req.body?.isNonText);
+      const mediaType = String(req.body?.mediaType || 'file');
       const userText = String(req.body?.message || '').trim();
-      if (!userText) {
-        return res.status(200).json({
-          reply: 'Please type a message so I can help!',
-          isAiReply: false,
-          aiTag: ''
-        });
-      }
-      if (userText.length > 2000) {
-        return res.status(400).json({ reply: 'Message is too long (max 2000 characters).' });
+
+      if (!isNonText && !userText) {
+        return res.status(200).json({ reply: 'Please type a message!', isAiReply: false, aiTag: '' });
       }
 
       const result = await processIncomingMessage({
         userText,
         channel: 'web',
-        senderId: 'web-user'
+        senderId: 'personal-web',
+        senderName: 'Personal Test Chat',
+        isNonText,
+        mediaType
       });
 
       return res.status(200).json(result);
@@ -56,10 +53,6 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
     console.error('Chat API Error:', err.message);
-    return res.status(500).json({
-      reply: 'Server error: ' + err.message,
-      isAiReply: false,
-      aiTag: ''
-    });
+    return res.status(500).json({ reply: 'Server error: ' + err.message });
   }
 };

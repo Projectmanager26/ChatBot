@@ -3,7 +3,6 @@ const { decryptSecret, normalizePhone, logSecurityEvent, getClientIp } = require
 const { verifyWhatsAppSignature, sendWhatsAppMessage } = require('../lib/whatsapp');
 const { processIncomingMessage, getBotStatus } = require('../lib/ai');
 
-// Disable default body parser so we can verify Meta's raw HMAC-SHA256 signature
 module.exports.config = {
   api: {
     bodyParser: false
@@ -41,7 +40,6 @@ module.exports = async function handler(req, res) {
       const appSecret = decryptSecret(settings.wp_app_secret_enc);
       const signature = req.headers['x-hub-signature-256'];
 
-      // Strict cryptographic signature verification
       if (!verifyWhatsAppSignature(rawBody, signature, appSecret)) {
         await logSecurityEvent('wp_invalid_sig', getClientIp(req), 'Rejected spoofed webhook signature');
         return res.status(403).json({ error: 'Invalid signature' });
@@ -52,14 +50,12 @@ module.exports = async function handler(req, res) {
       }
 
       const body = JSON.parse(rawBody.toString('utf8'));
-      const entry = body.entry?.[0]?.changes?.[0]?.value;
-      const msg = entry?.messages?.[0];
-      if (!msg || msg.type !== 'text') {
-        return res.status(200).json({ status: 'ignored_non_text' });
-      }
+      const value = body.entry?.[0]?.changes?.[0]?.value;
+      const msg = value?.messages?.[0];
+      if (!msg) return res.status(200).json({ status: 'no_message' });
 
       const sender = normalizePhone(msg.from);
-      const userText = String(msg.text?.body || '').trim();
+      const senderName = value?.contacts?.[0]?.profile?.name || sender;
       const owner = normalizePhone(settings.wp_owner_number);
       const allowedList = (settings.wp_allowed_numbers || '')
         .split(',')
@@ -70,29 +66,36 @@ module.exports = async function handler(req, res) {
         .map(normalizePhone)
         .filter(Boolean);
 
-      // 3. Strict Access Control (1000% Owner/Whitelist Protection)
+      // 3. Access Control (Public by default so anyone can message, with blocklist/whitelist/owner-only options)
       const isOwner = owner && sender === owner;
       const isBlocked = blockedList.includes(sender);
+      const mode = settings.wp_security_mode || 'public';
       let isPermitted = false;
 
-      if (settings.wp_security_mode === 'owner_only') {
+      if (mode === 'owner_only') {
         isPermitted = isOwner;
-      } else if (settings.wp_security_mode === 'whitelist') {
+      } else if (mode === 'whitelist') {
         isPermitted = isOwner || allowedList.includes(sender);
       } else {
         isPermitted = !isBlocked;
       }
 
       if (!isPermitted) {
-        await logSecurityEvent('wp_blocked', sender, `Blocked unauthorized WP sender: ${sender}`);
+        await logSecurityEvent('wp_blocked', sender, `Blocked WP sender: ${senderName} (${sender})`);
         return res.status(200).json({ status: 'blocked_sender' });
       }
 
       const accessToken = decryptSecret(settings.wp_access_token_enc);
       const phoneId = settings.wp_phone_number_id;
 
-      // 4. Owner-Only Secret WhatsApp Commands (/pause, /resume, /status)
-      if (isOwner && userText.startsWith('/')) {
+      // 4. Detect text vs non-text (image, video, audio, document, sticker, location, etc.)
+      const isNonText = msg.type !== 'text';
+      const userText = isNonText
+        ? String(msg[msg.type]?.caption || '').trim()
+        : String(msg.text?.body || '').trim();
+
+      // 5. Owner-Only Secret WhatsApp Commands (/pause, /resume, /status)
+      if (!isNonText && isOwner && userText.startsWith('/')) {
         const sb = getSupabase();
         const cmd = userText.toLowerCase();
         if (cmd === '/pause') {
@@ -112,21 +115,24 @@ module.exports = async function handler(req, res) {
             accessToken,
             sender,
             `📊 Status: ${st.toUpperCase()}
-Security Mode: ${settings.wp_security_mode}
-Hours: ${settings.open_hour}:00–${settings.close_hour}:00`
+Mode: ${mode}
+Model: ${settings.llm_model}
+Hours: ${settings.open_time}–${settings.close_time}`
           );
           return res.status(200).json({ status: 'sent_status' });
         }
       }
 
-      // 5. Generate AI / FAQ / Schedule Reply
+      // 6. Generate AI / FAQ / Schedule / Non-Text Reply
       const result = await processIncomingMessage({
         userText,
         channel: 'whatsapp',
-        senderId: sender
+        senderId: sender,
+        senderName,
+        isNonText,
+        mediaType: msg.type
       });
 
-      // Append editable AI tag below message when replied by AI
       const finalWpText =
         result.isAiReply && result.aiTag
           ? `${result.reply}
