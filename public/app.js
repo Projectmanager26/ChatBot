@@ -262,7 +262,7 @@ document.getElementById('manualWpSendBtn')?.addEventListener('click', async () =
   if (!text) return;
   input.value = '';
   try {
-    await api('/api/admin', 'POST', {
+    const sendRes = await api('/api/admin', 'POST', {
       action: 'send_manual_wp',
       payload: {
         to: state.activeThread.sender_id,
@@ -270,7 +270,7 @@ document.getElementById('manualWpSendBtn')?.addEventListener('click', async () =
         message: text
       }
     });
-    toast('Sent to WhatsApp!');
+    toast(sendRes?.queued ? 'Queued! Sending via laptop WhatsApp bridge in ~3s...' : 'Sent to WhatsApp!');
     await openThread(state.activeThread);
   } catch (err) {
     toast('WP Error: ' + err.message);
@@ -435,8 +435,9 @@ async function loadDashboard() {
     document.getElementById('wp_access_token').value = '';
     document.getElementById('wp_app_secret').value = '';
     document.getElementById('webhookUrl').textContent = `${window.location.origin}/api/whatsapp-webhook`;
-    document.getElementById('wahaWebhookUrl').textContent = `${window.location.origin}/api/waha-webhook`;
 
+    const modeSel = document.getElementById('wahaModeSelect');
+    if (modeSel) modeSel.value = s.waha_mode || 'bridge';
     const urlInp = document.getElementById('wahaTunnelUrlInput');
     if (urlInp && s.waha_url !== undefined && !urlInp.value) {
       urlInp.value = s.waha_url || '';
@@ -579,8 +580,8 @@ document.getElementById('saveWpBtn')?.addEventListener('click', () =>
 
 document.getElementById('testWpBtn')?.addEventListener('click', async () => {
   try {
-    await api('/api/admin', 'POST', { action: 'test_whatsapp' });
-    toast('Test WhatsApp sent to Owner Number!');
+    const testRes = await api('/api/admin', 'POST', { action: 'test_whatsapp' });
+    toast(testRes?.queued ? 'Queued! Sending test message via laptop bridge in ~3s...' : 'Test WhatsApp sent to Owner Number!');
   } catch (err) {
     toast('WP Error: ' + err.message);
   }
@@ -643,53 +644,87 @@ document.getElementById('logoutBtn')?.addEventListener('click', async () => {
   window.location.replace('/login.html');
 });
 
-// WAHA Dynamic Tunnel Control
+// WAHA Zero-Tunnel Supabase Bridge Control
 async function refreshWahaUI() {
   const badge = document.getElementById('wahaStatusBadge');
+  const bridgeBadge = document.getElementById('bridgeOnlineBadge');
   const msgEl = document.getElementById('wahaMsg');
+  const hookNote = document.getElementById('wahaWebhookNote');
   const qrBox = document.getElementById('wahaQrBox');
   const qrImg = document.getElementById('wahaQrImg');
   if (!badge) return;
 
-  badge.textContent = 'Checking...';
   try {
     const st = await api('/api/waha-control?action=status');
-    const urlInp = document.getElementById('wahaTunnelUrlInput');
-    if (urlInp && st.waha_url && !urlInp.value) urlInp.value = st.waha_url;
+    const isBridge = (st.mode || 'bridge') !== 'direct';
+
+    if (bridgeBadge) {
+      if (isBridge) {
+        bridgeBadge.style.display = 'inline-flex';
+        bridgeBadge.textContent = st.bridgeOnline ? 'Bridge: ONLINE' : 'Bridge: OFFLINE';
+        bridgeBadge.className = 'badge ' + (st.bridgeOnline ? 'badge-green' : 'badge-red');
+      } else {
+        bridgeBadge.style.display = 'inline-flex';
+        bridgeBadge.textContent = 'Direct URL Mode';
+        bridgeBadge.className = 'badge badge-blue';
+      }
+    }
+
+    const modeSel = document.getElementById('wahaModeSelect');
+    if (modeSel && st.mode) modeSel.value = st.mode;
 
     const status = st.status || 'STOPPED';
     badge.textContent = status;
     badge.className = 'badge ' + (
       status === 'WORKING' ? 'badge-green'
         : status === 'SCAN_QR_CODE' ? 'badge-blue'
-        : (status === 'UNREACHABLE' || status === 'AUTH_ERROR' || status === 'FAILED') ? 'badge-red'
+        : (status === 'UNREACHABLE' || status === 'AUTH_ERROR' || status === 'FAILED' || status === 'BRIDGE_OFFLINE' || status === 'WAHA_DOWN' || status === 'SQL_NEEDED') ? 'badge-red'
         : 'badge-amber'
     );
+
+    if (hookNote) {
+      hookNote.style.display = (isBridge && st.bridgeOnline && status === 'WORKING' && st.webhookOk === false) ? 'flex' : 'none';
+    }
 
     if (st.error) {
       msgEl.textContent = st.error;
       qrBox.style.display = 'none';
       return;
     }
+
     if (status === 'WORKING') {
-      msgEl.textContent = st.me?.id ? `Connected as +${st.me.id.split('@')[0]}` : 'Personal WhatsApp is connected and active!';
+      const namePart = st.me?.pushName ? ` (${st.me.pushName})` : '';
+      msgEl.textContent = st.me?.id
+        ? `Connected as +${st.me.id.split('@')[0]}${namePart}${isBridge ? ` · Synced ${st.lastSeenAgoSec ?? 0}s ago` : ''}`
+        : 'Personal WhatsApp is connected and active!';
       qrBox.style.display = 'none';
       return;
     }
-    if (status === 'SCAN_QR_CODE' || status === 'STARTING') {
-      msgEl.textContent = 'Fetching QR code...';
-      const qr = await api('/api/waha-control?action=qr');
-      if (qr.ok && qr.qrDataUrl) {
-        qrImg.src = qr.qrDataUrl;
+
+    if (status === 'SCAN_QR_CODE') {
+      let qrDataUrl = st.qrDataUrl || '';
+      if (!qrDataUrl) {
+        const qr = await api('/api/waha-control?action=qr');
+        if (qr.ok && qr.qrDataUrl) qrDataUrl = qr.qrDataUrl;
+      }
+      if (qrDataUrl) {
+        qrImg.src = qrDataUrl;
         qrBox.style.display = 'block';
         msgEl.textContent = 'Scan the QR code below with WhatsApp on your phone.';
       } else {
         qrBox.style.display = 'none';
-        msgEl.textContent = qr.error || 'Waiting for QR code... click Refresh in 5 seconds.';
+        msgEl.textContent = 'QR is loading from your laptop... wait 5 seconds and click Refresh Status / QR.';
       }
       return;
     }
-    msgEl.textContent = st.message || 'Session is stopped. Click "Start & Get QR" to link your WhatsApp.';
+
+    if (status === 'STARTING') {
+      qrBox.style.display = 'none';
+      msgEl.textContent = 'Starting WhatsApp session... QR will appear shortly.';
+      return;
+    }
+
+    msgEl.textContent = st.message || 'Session is stopped. Click "Start & Get QR" to connect your WhatsApp.';
     qrBox.style.display = 'none';
   } catch (err) {
     badge.textContent = 'ERROR';
@@ -699,14 +734,13 @@ async function refreshWahaUI() {
 }
 
 document.getElementById('saveWahaUrlBtn')?.addEventListener('click', async () => {
-  const inp = document.getElementById('wahaTunnelUrlInput');
-  const url = inp?.value.trim() || '';
-  toast('Saving Tunnel URL to Supabase...');
+  const mode = document.getElementById('wahaModeSelect')?.value || 'bridge';
+  const url = document.getElementById('wahaTunnelUrlInput')?.value.trim() || '';
+  toast('Saving connection mode...');
   try {
-    const res = await api('/api/waha-control', 'POST', { action: 'save_url', waha_url: url });
+    const res = await api('/api/waha-control', 'POST', { action: 'save_mode', waha_mode: mode, waha_url: url });
     if (res.ok) {
-      if (inp) inp.value = res.waha_url || '';
-      toast('Tunnel URL saved in Supabase! Checking connection...');
+      toast('Connection mode saved! Checking status...');
       refreshWahaUI();
     }
   } catch (err) {
@@ -715,26 +749,35 @@ document.getElementById('saveWahaUrlBtn')?.addEventListener('click', async () =>
 });
 
 document.getElementById('wahaStartBtn')?.addEventListener('click', async () => {
-  toast('Starting WhatsApp session...');
+  toast('Sending Start & Get QR command via Supabase...');
   try {
-    await api('/api/waha-control', 'POST', { action: 'start' });
-    setTimeout(refreshWahaUI, 3500);
+    const res = await api('/api/waha-control', 'POST', { action: 'start' });
+    const msgEl = document.getElementById('wahaMsg');
+    if (msgEl && res.queued) msgEl.textContent = 'Command queued in Supabase. Waiting for laptop Docker bridge (~5–10s)...';
+    setTimeout(refreshWahaUI, 4500);
+    setTimeout(refreshWahaUI, 9500);
+    setTimeout(refreshWahaUI, 15000);
   } catch (err) {
     toast('Start error: ' + err.message);
   }
 });
 
-document.getElementById('wahaRefreshQrBtn')?.addEventListener('click', () => {
-  refreshWahaUI();
+document.getElementById('wahaRefreshQrBtn')?.addEventListener('click', async () => {
   toast('Refreshing WhatsApp status...');
+  try {
+    await api('/api/waha-control', 'POST', { action: 'refresh' }).catch(() => {});
+  } catch {}
+  refreshWahaUI();
+  setTimeout(refreshWahaUI, 3500);
 });
 
 document.getElementById('wahaLogoutBtn')?.addEventListener('click', async () => {
   if (!confirm('Disconnect your personal WhatsApp session?')) return;
   try {
-    await api('/api/waha-control', 'POST', { action: 'logout' });
-    toast('Disconnected.');
-    refreshWahaUI();
+    const res = await api('/api/waha-control', 'POST', { action: 'logout' });
+    toast(res.queued ? 'Disconnect queued! Clearing session in ~4s...' : 'Disconnected.');
+    setTimeout(refreshWahaUI, 4000);
+    setTimeout(refreshWahaUI, 8000);
   } catch (err) {
     toast('Error: ' + err.message);
   }

@@ -119,3 +119,35 @@ CREATE TABLE IF NOT EXISTS app_users (
 );
 
 ALTER TABLE app_users ENABLE ROW LEVEL SECURITY;
+
+-- v3.5 Additions: Zero-Tunnel Supabase Bridge (Replaces flaky trycloudflare.com)
+ALTER TABLE bot_settings ADD COLUMN IF NOT EXISTS waha_mode TEXT NOT NULL DEFAULT 'bridge';
+
+CREATE TABLE IF NOT EXISTS waha_bridge_state (
+  id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  status TEXT NOT NULL DEFAULT 'OFFLINE',
+  phone TEXT NOT NULL DEFAULT '',
+  push_name TEXT NOT NULL DEFAULT '',
+  qr_data_url TEXT NOT NULL DEFAULT '',
+  webhook_url TEXT NOT NULL DEFAULT '',
+  last_error TEXT NOT NULL DEFAULT '',
+  last_seen_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO waha_bridge_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS waha_commands (
+  id BIGSERIAL PRIMARY KEY,
+  command TEXT NOT NULL CHECK (command IN ('start', 'logout', 'send_text', 'refresh')),
+  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'done', 'failed')),
+  error TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  processed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_waha_commands_status ON waha_commands (status, id);
+
+ALTER TABLE waha_bridge_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE waha_commands ENABLE ROW LEVEL SECURITY;

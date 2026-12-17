@@ -141,7 +141,7 @@ module.exports = async function handler(req, res) {
 
         const settings = await getSettings();
         const token = decryptSecret(settings.wp_access_token_enc);
-        await sendWhatsAppMessage(settings.wp_phone_number_id, token, to, text, settings);
+        const sendRes = await sendWhatsAppMessage(settings.wp_phone_number_id, token, to, text, settings);
 
         await sb.from('chat_messages').insert({
           channel: 'whatsapp',
@@ -152,7 +152,7 @@ module.exports = async function handler(req, res) {
           is_ai_reply: false,
           ai_tag_used: ''
         });
-        return res.status(200).json({ ok: true });
+        return res.status(200).json({ ok: true, queued: Boolean(sendRes?.queued) });
       }
 
       // All remaining actions strictly require Admin role
@@ -257,14 +257,14 @@ module.exports = async function handler(req, res) {
           return res.status(400).json({ error: 'Save your Owner WhatsApp Number first.' });
         }
         const tag = settings.show_ai_tag ? `\n\n_${settings.ai_reply_tag}_` : '';
-        await sendWhatsAppMessage(
+        const testRes = await sendWhatsAppMessage(
           settings.wp_phone_number_id,
           token,
           settings.wp_owner_number,
           `✅ ${settings.bot_name || 'Personal Assistant'} is live and connected!${tag}`,
           settings
         );
-        return res.status(200).json({ ok: true });
+        return res.status(200).json({ ok: true, queued: Boolean(testRes?.queued) });
       }
 
       return res.status(400).json({ error: 'Unknown action' });

@@ -212,34 +212,48 @@
         <div class="tab-panel" id="tab-whatsapp">
           <div class="page-content">
             <div class="page-title">WhatsApp Hub</div>
-            <div class="page-subtitle">Manage your dynamic Supabase Tunnel URL, QR code pairing, auto-replies, and access rules—all without redeploying Vercel.</div>
+            <div class="page-subtitle">Connect your personal WhatsApp through Supabase with zero Cloudflare tunnels, zero URL pasting, and no Vercel redeploys.</div>
 
             <div class="card" style="max-width:860px; margin-bottom:16px; border:1px solid #bbf7d0;">
-              <div class="card-title" style="justify-content:space-between;">
-                <span><i class="fab fa-whatsapp" style="color:#00a884;"></i> Personal WhatsApp Link (WAHA + Dynamic Supabase URL)</span>
-                <span class="badge badge-amber" id="wahaStatusBadge">Checking...</span>
-              </div>
-              <p class="text-muted mb-8">Paste only the base <code>https://....trycloudflare.com</code> link from Docker and click <strong>Save URL</strong>. It saves straight to Supabase.</p>
-              <div class="flex-row mb-8" style="align-items:flex-end;">
-                <div style="flex:1; min-width:240px;">
-                  <label style="font-size:12px; font-weight:600; color:#475569; display:block; margin-bottom:5px;">Dynamic Tunnel URL (Saved in Supabase)</label>
-                  <input type="text" class="form-input" id="wahaTunnelUrlInput" placeholder="https://xxxx.trycloudflare.com" />
+              <div class="card-title" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                <span><i class="fab fa-whatsapp" style="color:#00a884;"></i> Personal WhatsApp Link (Zero-Tunnel Supabase Bridge)</span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <span class="badge badge-amber" id="bridgeOnlineBadge">Bridge: Checking...</span>
+                  <span class="badge badge-amber" id="wahaStatusBadge">Checking...</span>
                 </div>
-                <button class="btn btn-primary" id="saveWahaUrlBtn" style="height:40px;"><i class="fas fa-save"></i> Save URL</button>
               </div>
+              <p class="text-muted mb-8">No Cloudflare URL, no ngrok, and no pasting links. Your laptop Docker bridge connects straight to Supabase in the background.</p>
               <div class="flex-row mb-8">
                 <button class="btn btn-wp" id="wahaStartBtn"><i class="fas fa-qrcode"></i> Start &amp; Get QR</button>
                 <button class="btn btn-outline" id="wahaRefreshQrBtn"><i class="fas fa-sync-alt"></i> Refresh Status / QR</button>
                 <button class="btn btn-danger" id="wahaLogoutBtn"><i class="fas fa-unlink"></i> Disconnect</button>
               </div>
               <div id="wahaMsg" class="text-muted" style="margin-top:6px;"></div>
-              <div class="list-item" style="margin-top:10px;">
-                <span><strong>WAHA Webhook URL:</strong> <code id="wahaWebhookUrl"></code></span>
+              <div id="wahaWebhookNote" class="list-item" style="display:none; margin-top:10px; background:#fffbeb; border-color:#fde68a;">
+                <span><i class="fas fa-exclamation-triangle" style="color:#d97706;"></i> Old webhook detected in WAHA. Click <strong>Start &amp; Get QR</strong> once to switch it to the Zero-Tunnel bridge.</span>
               </div>
               <div id="wahaQrBox" style="display:none; margin-top:14px; text-align:center; padding:16px; background:#f8fafc; border-radius:14px; border:1px solid #e2e8f0;">
                 <img id="wahaQrImg" src="" alt="WhatsApp QR Code" style="width:240px; height:240px; border-radius:10px; background:#fff; padding:8px;" />
                 <div class="text-muted mt-12">Open WhatsApp on your phone → <strong>⋮ → Linked Devices → Link a device</strong> → scan this QR.</div>
               </div>
+
+              <details style="margin-top:14px; padding:10px 12px; background:#f8fafc; border-radius:10px; border:1px solid #e2e8f0;">
+                <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:#475569;">Advanced: Switch to Direct URL Mode (Only if you move WAHA to Render later)</summary>
+                <div class="grid-2 mt-12">
+                  <div class="form-group">
+                    <label>Connection Mode</label>
+                    <select class="form-select" id="wahaModeSelect">
+                      <option value="bridge">Zero-Tunnel Supabase Bridge (Recommended — ₹0, No URL)</option>
+                      <option value="direct">Direct Permanent URL (e.g. Render)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label>Direct WAHA URL (only used in Direct mode)</label>
+                    <input type="text" class="form-input" id="wahaTunnelUrlInput" placeholder="https://my-waha.onrender.com" />
+                  </div>
+                </div>
+                <button class="btn btn-outline" id="saveWahaUrlBtn"><i class="fas fa-save"></i> Save Connection Mode</button>
+              </details>
             </div>
 
             <div class="card" style="max-width:860px;">
