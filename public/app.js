@@ -591,7 +591,9 @@ document.getElementById('logoutBtn').onclick = async () => {
   try {
     await loadDashboard();
     await loadTestChat().catch(() => {});
+    if (data.currentUser) applyRoleUI(data.currentUser);
     refreshWahaUI().catch(() => {});
+    loadUsers().catch(() => {});
   } catch (err) {
     if (String(err.message).includes('Redirecting')) return;
     const title = document.getElementById('bootTitle');
@@ -618,6 +620,8 @@ async function refreshWahaUI() {
 
   try {
     const st = await api('/api/waha-control?action=status');
+    const urlInp = document.getElementById('wahaTunnelUrlInput');
+    if (urlInp && st.waha_url && !urlInp.value) urlInp.value = st.waha_url;
     const status = st.status || 'STOPPED';
     badge.textContent = status;
     badge.className = 'badge ' + (status === 'WORKING' ? 'badge-green' : status === 'SCAN_QR_CODE' ? 'badge-blue' : 'badge-amber');
@@ -669,4 +673,80 @@ document.getElementById('wahaLogoutBtn')?.addEventListener('click', async () => 
   await api('/api/waha-control', 'POST', { action: 'logout' });
   toast('Disconnected.');
   refreshWahaUI();
+});
+
+// v3.4: Role-Based UI + Dynamic Tunnel URL + Users Management
+function applyRoleUI(user) {
+  if (!user) return;
+  if (user.role !== 'admin') {
+    document.querySelectorAll('.admin-only').forEach((el) => { el.style.display = 'none'; });
+  }
+}
+
+document.getElementById('saveWahaUrlBtn')?.addEventListener('click', async () => {
+  const url = document.getElementById('wahaTunnelUrlInput')?.value.trim() || '';
+  toast('Saving Tunnel URL to Supabase...');
+  const res = await api('/api/waha-control', 'POST', { action: 'save_url', waha_url: url });
+  if (res.ok) {
+    toast('Tunnel URL saved! Refreshing status...');
+    refreshWahaUI();
+  }
+});
+
+async function loadUsers() {
+  const box = document.getElementById('usersList');
+  if (!box) return;
+  try {
+    const data = await api('/api/users');
+    const users = data.users || [];
+    if (!users.length) {
+      box.innerHTML = '<div class="text-muted">No additional users assigned yet. Master Admin is always active.</div>';
+      return;
+    }
+    box.innerHTML = users.map((u) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #e2e8f0;">
+        <div>
+          <strong>${u.display_name || u.username}</strong> <span class="text-muted">(@${u.username})</span>
+          <span class="badge ${u.role === 'admin' ? 'badge-blue' : 'badge-green'}" style="margin-left:6px;">${u.role.toUpperCase()}</span>
+          <span class="badge ${u.is_active ? 'badge-green' : 'badge-amber'}" style="margin-left:4px;">${u.is_active ? 'ACTIVE' : 'DISABLED'}</span>
+        </div>
+        <div class="flex-row" style="gap:6px;">
+          <button class="btn btn-outline" onclick="toggleUser(${u.id}, ${!u.is_active})">${u.is_active ? 'Disable' : 'Enable'}</button>
+          <button class="btn btn-danger" onclick="deleteUser(${u.id})">Delete</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    box.textContent = err.message;
+  }
+}
+
+window.toggleUser = async (id, is_active) => {
+  await api('/api/users', 'POST', { action: 'toggle', id, is_active });
+  toast('User updated.');
+  loadUsers();
+};
+
+window.deleteUser = async (id) => {
+  if (!confirm('Delete this user account?')) return;
+  await api('/api/users', 'POST', { action: 'delete', id });
+  toast('User deleted.');
+  loadUsers();
+};
+
+document.getElementById('createUserBtn')?.addEventListener('click', async () => {
+  const username = document.getElementById('newUsername').value.trim();
+  const display_name = document.getElementById('newDisplayName').value.trim();
+  const password = document.getElementById('newUserPassword').value;
+  const role = document.getElementById('newUserRole').value;
+  try {
+    await api('/api/users', 'POST', { action: 'create', username, display_name, password, role });
+    toast('Account created!');
+    document.getElementById('newUsername').value = '';
+    document.getElementById('newDisplayName').value = '';
+    document.getElementById('newUserPassword').value = '';
+    loadUsers();
+  } catch (err) {
+    toast(err.message);
+  }
 });

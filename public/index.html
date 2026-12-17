@@ -374,6 +374,13 @@
                 <span class="badge badge-amber" id="wahaStatusBadge">Checking...</span>
               </div>
               <p class="text-muted mb-8">Start your local bridge (<code>local-whatsapp-bridge/start-bridge.bat</code>), then click <strong>Start &amp; Get QR</strong> right here—no need to open the WAHA dashboard.</p>
+              <div class="flex-row mb-8" style="gap:8px; align-items:flex-end;">
+                <div style="flex:1;">
+                  <label style="font-size:12px; font-weight:600; display:block; margin-bottom:4px;">Dynamic Tunnel URL (Saved in Supabase — No Vercel Redeploy)</label>
+                  <input type="text" id="wahaTunnelUrlInput" placeholder="https://xxxx.trycloudflare.com" style="width:100%;" />
+                </div>
+                <button class="btn btn-primary" id="saveWahaUrlBtn"><i class="fas fa-save"></i> Save URL</button>
+              </div>
               <div class="flex-row mb-8">
                 <button class="btn btn-wp" id="wahaStartBtn"><i class="fas fa-qrcode"></i> Start &amp; Get QR</button>
                 <button class="btn btn-outline" id="wahaRefreshQrBtn"><i class="fas fa-sync-alt"></i> Refresh Status / QR</button>

@@ -4,6 +4,8 @@ services:
     container_name: waha
     ports:
       - "3001:3000"
+    volumes:
+      - ./.sessions:/app/.sessions
     environment:
       - WHATSAPP_DEFAULT_ENGINE=NOWEB
       - WAHA_DASHBOARD_USERNAME=admin

@@ -3,178 +3,93 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login · Personal AI Chatbot</title>
+  <title>Sign In — Personal AI Assistant</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; }
     body {
-      min-height: 100vh;
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
       background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      color: #f8fafc;
+      color: #f8fafc; padding: 20px;
     }
-    .login-card {
-      width: 100%;
-      max-width: 420px;
-      background: rgba(255, 255, 255, 0.06);
-      backdrop-filter: blur(20px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 28px;
-      padding: 36px 32px;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    .card {
+      width: 100%; max-width: 400px; background: rgba(30, 41, 59, 0.85);
+      backdrop-filter: blur(16px); border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 20px; padding: 34px 30px; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 24px;
+    .logo { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .logo-icon {
+      width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff;
     }
-    .brand-icon {
-      width: 46px;
-      height: 46px;
-      border-radius: 14px;
-      background: #4f46e5;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      color: #fff;
-      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.45);
-    }
-    .brand h1 { font-size: 22px; font-weight: 700; }
-    .brand p { font-size: 13px; color: #94a3b8; margin-top: 2px; }
-    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 8px; font-weight: 500; }
-    .input-wrap { position: relative; margin-bottom: 18px; }
+    h1 { font-size: 20px; font-weight: 700; }
+    .sub { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #cbd5e1; margin: 14px 0 6px; }
     input {
-      width: 100%;
-      padding: 13px 44px 13px 16px;
-      border-radius: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(15, 23, 42, 0.7);
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-      transition: 0.2s;
+      width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid #334155;
+      background: #0f172a; color: #f8fafc; font-size: 14px; outline: none;
     }
-    input:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25); }
-    .toggle-pw {
-      position: absolute;
-      right: 14px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      color: #94a3b8;
-      cursor: pointer;
-      font-size: 15px;
+    input:focus { border-color: #6366f1; }
+    button {
+      width: 100%; margin-top: 22px; padding: 12px; border: none; border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #7c3aed); color: #fff;
+      font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.2s;
     }
-    .btn {
-      width: 100%;
-      padding: 13px;
-      border-radius: 14px;
-      border: none;
-      background: #4f46e5;
-      color: #fff;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.2s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-    .btn:hover { background: #4338ca; }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    button:hover { opacity: 0.92; }
     .err {
-      margin-top: 14px;
-      padding: 10px 14px;
-      border-radius: 12px;
-      background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      color: #fca5a5;
-      font-size: 13px;
-      display: none;
+      margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+      background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5; display: none;
     }
-    .security-note {
-      margin-top: 22px;
-      font-size: 12px;
-      color: #94a3b8;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      justify-content: center;
-    }
+    .hint { margin-top: 16px; font-size: 12px; color: #64748b; text-align: center; }
   </style>
 </head>
 <body>
-  <div class="login-card">
-    <div class="brand">
-      <div class="brand-icon"><i class="fas fa-robot"></i></div>
+  <div class="card">
+    <div class="logo">
+      <div class="logo-icon"><i class="fas fa-robot"></i></div>
       <div>
-        <h1>ChatFlow Personal</h1>
-        <p>Owner Login · Encrypted Dashboard</p>
+        <h1>Personal Assistant</h1>
+        <div class="sub">Sign in with your Admin or User ID</div>
       </div>
     </div>
-
     <form id="loginForm">
-      <label for="pw">Admin Password</label>
-      <div class="input-wrap">
-        <input type="password" id="pw" placeholder="Enter your admin password" autocomplete="current-password" required />
-        <button type="button" class="toggle-pw" id="togglePw"><i class="fas fa-eye"></i></button>
-      </div>
-      <button type="submit" class="btn" id="loginBtn">
-        <i class="fas fa-lock-open"></i> Sign In to Dashboard
-      </button>
-      <div class="err" id="errBox"></div>
+      <label for="username">User ID</label>
+      <input id="username" type="text" placeholder="e.g. admin" autocomplete="username" required />
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+      <button type="submit" id="loginBtn"><i class="fas fa-sign-in-alt"></i> Sign In</button>
+      <div id="errBox" class="err"></div>
     </form>
-
-    <div class="security-note">
-      <i class="fas fa-shield-alt" style="color:#34d399;"></i>
-      Protected by HttpOnly Session + 5-Attempt IP Lockout
-    </div>
+    <div class="hint">Role-based access • Encrypted session</div>
   </div>
-
   <script>
-    const pw = document.getElementById('pw');
-    const togglePw = document.getElementById('togglePw');
-    const form = document.getElementById('loginForm');
-    const btn = document.getElementById('loginBtn');
-    const errBox = document.getElementById('errBox');
-
-    togglePw.onclick = () => {
-      const isPass = pw.type === 'password';
-      pw.type = isPass ? 'text' : 'password';
-      togglePw.innerHTML = isPass ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
-    };
-
-    // If already logged in, go straight to dashboard
-    fetch('/api/admin').then(r => { if (r.ok) window.location.replace('/'); }).catch(() => {});
-
-    form.onsubmit = async (e) => {
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      errBox.style.display = 'none';
+      const btn = document.getElementById('loginBtn');
+      const err = document.getElementById('errBox');
+      err.style.display = 'none';
       btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
+      btn.textContent = 'Signing in...';
       try {
         const res = await fetch('/api/admin-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: pw.value })
+          body: JSON.stringify({
+            username: document.getElementById('username').value.trim(),
+            password: document.getElementById('password').value
+          })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Login failed');
-        window.location.replace('/');
-      } catch (err) {
-        errBox.textContent = err.message;
-        errBox.style.display = 'block';
+        window.location.href = '/';
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.style.display = 'block';
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-lock-open"></i> Sign In to Dashboard';
+        btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
       }
-    };
+    });
   </script>
 </body>
 </html>
