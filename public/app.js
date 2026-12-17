@@ -591,6 +591,7 @@ document.getElementById('logoutBtn').onclick = async () => {
   try {
     await loadDashboard();
     await loadTestChat().catch(() => {});
+    refreshWahaUI().catch(() => {});
   } catch (err) {
     if (String(err.message).includes('Redirecting')) return;
     const title = document.getElementById('bootTitle');
@@ -606,3 +607,66 @@ document.getElementById('logoutBtn').onclick = async () => {
     if (actions) actions.style.display = 'flex';
   }
 })();
+
+// Personal WhatsApp QR Control (inside Dashboard)
+async function refreshWahaUI() {
+  const badge = document.getElementById('wahaStatusBadge');
+  const msgEl = document.getElementById('wahaMsg');
+  const qrBox = document.getElementById('wahaQrBox');
+  const qrImg = document.getElementById('wahaQrImg');
+  if (!badge) return;
+
+  try {
+    const st = await api('/api/waha-control?action=status');
+    const status = st.status || 'STOPPED';
+    badge.textContent = status;
+    badge.className = 'badge ' + (status === 'WORKING' ? 'badge-green' : status === 'SCAN_QR_CODE' ? 'badge-blue' : 'badge-amber');
+
+    if (st.error) {
+      msgEl.textContent = st.error;
+      qrBox.style.display = 'none';
+      return;
+    }
+    if (status === 'WORKING') {
+      msgEl.textContent = st.me?.id ? `Connected as +${st.me.id.split('@')[0]}` : 'Personal WhatsApp is connected and active!';
+      qrBox.style.display = 'none';
+      return;
+    }
+    if (status === 'SCAN_QR_CODE' || status === 'STARTING') {
+      msgEl.textContent = 'Fetching QR code...';
+      const qr = await api('/api/waha-control?action=qr');
+      if (qr.ok && qr.qrDataUrl) {
+        qrImg.src = qr.qrDataUrl;
+        qrBox.style.display = 'block';
+        msgEl.textContent = 'Scan the QR code below with WhatsApp on your phone.';
+      } else {
+        qrBox.style.display = 'none';
+        msgEl.textContent = qr.error || 'Waiting for QR code... click Refresh in 5 seconds.';
+      }
+      return;
+    }
+    msgEl.textContent = st.message || 'Session is stopped. Click "Start & Get QR" to link your WhatsApp.';
+    qrBox.style.display = 'none';
+  } catch (err) {
+    badge.textContent = 'ERROR';
+    msgEl.textContent = err.message;
+  }
+}
+
+document.getElementById('wahaStartBtn')?.addEventListener('click', async () => {
+  toast('Starting WhatsApp session...');
+  await api('/api/waha-control', 'POST', { action: 'start' });
+  setTimeout(refreshWahaUI, 3500);
+});
+
+document.getElementById('wahaRefreshQrBtn')?.addEventListener('click', () => {
+  refreshWahaUI();
+  toast('Refreshing WhatsApp status...');
+});
+
+document.getElementById('wahaLogoutBtn')?.addEventListener('click', async () => {
+  if (!confirm('Disconnect your personal WhatsApp session?')) return;
+  await api('/api/waha-control', 'POST', { action: 'logout' });
+  toast('Disconnected.');
+  refreshWahaUI();
+});

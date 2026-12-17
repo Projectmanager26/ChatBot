@@ -1,0 +1,22 @@
+services:
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: waha
+    ports:
+      - "3001:3000"
+    environment:
+      - WHATSAPP_DEFAULT_ENGINE=NOWEB
+      - WAHA_DASHBOARD_USERNAME=admin
+      - WAHA_DASHBOARD_PASSWORD=admin123
+      - WAHA_API_KEY=mywahaapikey2026
+      - WHATSAPP_HOOK_URL=https://pranav-chatbot.vercel.app/api/waha-webhook
+      - WHATSAPP_HOOK_EVENTS=message
+    restart: unless-stopped
+
+  waha-tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: waha-tunnel
+    command: tunnel --protocol http2 --url http://waha:3000
+    depends_on:
+      - waha
+    restart: unless-stopped

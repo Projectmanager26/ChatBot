@@ -368,6 +368,24 @@
             <div class="page-title">WhatsApp Cloud API Configuration</div>
             <div class="page-subtitle">Anyone can message your WhatsApp number while your dashboard & keys stay 100% encrypted and locked to you.</div>
 
+            <div class="card" style="max-width:820px; margin-bottom:16px; border:1px solid #bbf7d0;">
+              <div class="card-title" style="justify-content:space-between;">
+                <span><i class="fab fa-whatsapp" style="color:#00a884;"></i> Personal WhatsApp QR Link (Easy UI)</span>
+                <span class="badge badge-amber" id="wahaStatusBadge">Checking...</span>
+              </div>
+              <p class="text-muted mb-8">Start your local bridge (<code>local-whatsapp-bridge/start-bridge.bat</code>), then click <strong>Start &amp; Get QR</strong> right here—no need to open the WAHA dashboard.</p>
+              <div class="flex-row mb-8">
+                <button class="btn btn-wp" id="wahaStartBtn"><i class="fas fa-qrcode"></i> Start &amp; Get QR</button>
+                <button class="btn btn-outline" id="wahaRefreshQrBtn"><i class="fas fa-sync-alt"></i> Refresh Status / QR</button>
+                <button class="btn btn-danger" id="wahaLogoutBtn"><i class="fas fa-unlink"></i> Disconnect</button>
+              </div>
+              <div id="wahaMsg" class="text-muted" style="margin-top:6px;"></div>
+              <div id="wahaQrBox" style="display:none; margin-top:14px; text-align:center; padding:16px; background:#f8fafc; border-radius:14px; border:1px solid #e2e8f0;">
+                <img id="wahaQrImg" src="" alt="WhatsApp QR Code" style="width:240px; height:240px; border-radius:10px; background:#fff; padding:8px;" />
+                <div class="text-muted mt-12">Open WhatsApp on your phone → <strong>⋮ → Linked Devices → Link a device</strong> → scan this QR.</div>
+              </div>
+            </div>
+
             <div class="card" style="max-width:820px;">
               <div class="toggle-row">
                 <span class="toggle-label">Enable WhatsApp Auto-Replies</span>
