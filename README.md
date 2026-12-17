@@ -1,14 +1,14 @@
-# ChatFlow Personal AI & WhatsApp Dashboard (v3 - Vercel + Supabase)
+# ChatFlow Personal AI & WhatsApp Dashboard (v3.4.1 Fixed)
 
-## Key Features
-- **Dedicated Login Page (`/login.html`):** Full dashboard and all chats are locked behind your Admin Password with HttpOnly signed sessions and 5-attempt IP lockout.
-- **ChatFlow Dashboard UI + WhatsApp-Style Chat Interface:** Live KPIs, WhatsApp-style chat bubbles with double-ticks, timestamps, and editable AI Reply Tag (`Reply by personal assistant`).
-- **All Chats Inbox (`All Chats (WP)`):** View every WhatsApp & Web conversation in a WhatsApp-Web-style split screen, block spammers, and send manual WhatsApp replies directly from the dashboard.
-- **Anyone Can Message Your WhatsApp:** Defaults to Public mode (with Blocklist, Whitelist, or Owner-Only toggle) while keeping your dashboard & API keys 100% private.
-- **Customizable Non-Text File Auto-Reply:** Automatically replies with your custom message when anyone sends images, voice notes, videos, PDFs, or stickers.
-- **AI Provider, Encrypted API Key & Model Selector:** Configure OpenRouter, OpenAI, Google Gemini, Groq, DeepSeek, or Custom endpoints and choose your reply model right from the **AI & Models** tab.
+## Included Features
+- **Login Screen (User ID + Password):** Sign in at `/login.html`. Master Admin is `admin` + your Vercel `ADMIN_PASSWORD`.
+- **Role-Based Access (`Admin` / `User`):** Manage accounts in **Administration -> Users & Access** (`Admin` gets full access; `User` gets **Dashboard**, **All Chats (WP)**, and **Replies & FAQs**). Enforced on both UI and backend APIs.
+- **Grouped Sidebar Navigation:** `Workspace`, `WhatsApp`, `API & Automation`, and `Administration`.
+- **Dynamic Cloudflare Tunnel URL in Supabase:** Save your `https://xxxx.trycloudflare.com` URL directly inside **WhatsApp Hub**—no Vercel redeploys needed.
+- **Fixed Backend Wiring:** Restored `normalizePhone`, wired `api/waha-webhook.js` to `processIncomingMessage` and the real Supabase columns, and updated `lib/whatsapp.js` to read `waha_url` dynamically from Supabase for manual replies and test messages.
+- **IPv4 Cloudflare Tunnel:** `local-whatsapp-bridge/docker-compose.yml` uses `--edge-ip-version 4 --protocol http2` to help reduce flaky IPv6/QUIC dropouts.
 
-## Upgrade Steps (from v2)
-1. Run the updated `supabase_schema.sql` in Supabase -> SQL Editor (safe upgrade; preserves existing data).
-2. Replace your GitHub repo files with this folder and push to `main` (your 5 Vercel Environment Variables stay exactly the same!).
-3. Open your Vercel URL -> sign in at `/login.html`.
+## Upgrade Steps
+1. Run `supabase_schema.sql` in **Supabase -> SQL Editor -> New Query** (safe on existing databases).
+2. Replace files in your `ChatBot` folder with the contents of `personal-ai-chatbot-v3.4.1`, then push to GitHub (`git add .`, `git commit -m "v3.4.1 fixes"`, `git push origin main`).
+3. Refresh `local-whatsapp-bridge` container with `docker compose up -d --force-recreate waha-tunnel`.

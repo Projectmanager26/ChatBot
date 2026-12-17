@@ -39,7 +39,7 @@ module.exports = async function handler(req, res) {
           if (error.code === '23505') return res.status(400).json({ error: 'User ID already exists.' });
           throw error;
         }
-        await logSecurityEvent('USER_CREATED', `Created ${safeRole} account: ${cleanUser}`, ip);
+        await logSecurityEvent('USER_CREATED', ip, `Created ${safeRole} account: ${cleanUser}`);
         return res.status(200).json({ ok: true });
       }
 
@@ -59,7 +59,7 @@ module.exports = async function handler(req, res) {
       if (action === 'delete' && id) {
         const { error } = await supabase.from('app_users').delete().eq('id', id);
         if (error) throw error;
-        await logSecurityEvent('USER_DELETED', `Deleted user ID #${id}`, ip);
+        await logSecurityEvent('USER_DELETED', ip, `Deleted user ID #${id}`);
         return res.status(200).json({ ok: true });
       }
     }

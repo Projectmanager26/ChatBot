@@ -1,6 +1,7 @@
 const { getSupabase, getSettings } = require('../lib/supabase');
 const {
-  isAdminAuthenticated,
+  getSession,
+  isSuperAdmin,
   encryptSecret,
   decryptSecret,
   maskSecret,
@@ -12,9 +13,11 @@ const { sendWhatsAppMessage } = require('../lib/whatsapp');
 const { getTodayUsage, getBotStatus } = require('../lib/ai');
 
 module.exports = async function handler(req, res) {
-  if (!isAdminAuthenticated(req)) {
+  const session = getSession(req);
+  if (!session) {
     return res.status(401).json({ error: 'Unauthorized. Please log in.' });
   }
+  const admin = session.role === 'admin';
 
   const sb = getSupabase();
   const ip = getClientIp(req);
@@ -46,17 +49,13 @@ module.exports = async function handler(req, res) {
         { count: totalMsgCount }
       ] = await Promise.all([
         sb.from('faqs').select('*').order('id', { ascending: false }),
-        sb.from('scheduled_notifications').select('*').order('id', { ascending: false }),
-        sb.from('security_logs').select('*').order('id', { ascending: false }).limit(25),
-        sb
-          .from('chat_messages')
-          .select('*')
-          .order('id', { ascending: false })
-          .limit(300),
+        admin ? sb.from('scheduled_notifications').select('*').order('id', { ascending: false }) : Promise.resolve({ data: [] }),
+        admin ? sb.from('security_logs').select('*').order('id', { ascending: false }).limit(25) : Promise.resolve({ data: [] }),
+        sb.from('chat_messages').select('*').order('id', { ascending: false }).limit(300),
         sb.from('chat_messages').select('*', { count: 'exact', head: true })
       ]);
 
-      // Build WhatsApp-style conversation list (grouped by channel + sender_id)
+      // Build WhatsApp-style conversation list
       const convoMap = new Map();
       for (const m of recentMsgs || []) {
         if (m.channel === 'system') continue;
@@ -77,18 +76,31 @@ module.exports = async function handler(req, res) {
       }
       const conversations = Array.from(convoMap.values());
 
-      // Never return raw secrets to browser
-      const safeSettings = {
-        ...settings,
-        llm_api_key_enc: undefined,
-        wp_access_token_enc: undefined,
-        wp_app_secret_enc: undefined,
-        llm_api_key_masked: maskSecret(settings.llm_api_key_enc),
-        wp_access_token_masked: maskSecret(settings.wp_access_token_enc),
-        wp_app_secret_masked: maskSecret(settings.wp_app_secret_enc)
-      };
+      // Never return raw secrets to browser; limit settings sent to User role
+      const safeSettings = admin
+        ? {
+            ...settings,
+            llm_api_key_enc: undefined,
+            wp_access_token_enc: undefined,
+            wp_app_secret_enc: undefined,
+            llm_api_key_masked: maskSecret(settings.llm_api_key_enc),
+            wp_access_token_masked: maskSecret(settings.wp_access_token_enc),
+            wp_app_secret_masked: maskSecret(settings.wp_app_secret_enc)
+          }
+        : {
+            bot_name: settings.bot_name,
+            bot_enabled: settings.bot_enabled,
+            schedule_enabled: settings.schedule_enabled,
+            open_time: settings.open_time,
+            close_time: settings.close_time,
+            ai_reply_tag: settings.ai_reply_tag,
+            show_ai_tag: settings.show_ai_tag,
+            non_text_reply: settings.non_text_reply,
+            offline_reply: settings.offline_reply
+          };
 
       return res.status(200).json({
+        currentUser: session,
         settings: safeSettings,
         status: getBotStatus(settings),
         kpis: {
@@ -108,6 +120,46 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST') {
       const { action, payload } = req.body || {};
 
+      // Actions allowed for BOTH User and Admin
+      if (action === 'add_faq') {
+        const trigger = String(payload?.trigger || '').trim();
+        const answer = String(payload?.answer || '').trim();
+        if (!trigger || !answer) return res.status(400).json({ error: 'Trigger and answer required' });
+        await sb.from('faqs').insert({ trigger_text: trigger, answer_text: answer });
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === 'delete_faq') {
+        await sb.from('faqs').delete().eq('id', Number(payload?.id));
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === 'send_manual_wp') {
+        const to = normalizePhone(payload?.to);
+        const text = String(payload?.message || '').trim();
+        if (!to || !text) return res.status(400).json({ error: 'Recipient and message required' });
+
+        const settings = await getSettings();
+        const token = decryptSecret(settings.wp_access_token_enc);
+        await sendWhatsAppMessage(settings.wp_phone_number_id, token, to, text, settings);
+
+        await sb.from('chat_messages').insert({
+          channel: 'whatsapp',
+          sender_id: to,
+          sender_name: payload?.sender_name || to,
+          role: 'assistant',
+          content: text,
+          is_ai_reply: false,
+          ai_tag_used: ''
+        });
+        return res.status(200).json({ ok: true });
+      }
+
+      // All remaining actions strictly require Admin role
+      if (!isSuperAdmin(req)) {
+        return res.status(403).json({ error: 'Admin access required for this action.' });
+      }
+
       if (action === 'save_settings') {
         const current = await getSettings();
         const p = payload || {};
@@ -117,8 +169,7 @@ module.exports = async function handler(req, res) {
         const updateData = {
           bot_name: String(p.bot_name ?? current.bot_name ?? 'Personal Assistant').trim(),
           bot_enabled: p.bot_enabled !== undefined ? Boolean(p.bot_enabled) : current.bot_enabled,
-          schedule_enabled:
-            p.schedule_enabled !== undefined ? Boolean(p.schedule_enabled) : current.schedule_enabled,
+          schedule_enabled: p.schedule_enabled !== undefined ? Boolean(p.schedule_enabled) : current.schedule_enabled,
           open_time: openTime,
           close_time: closeTime,
           open_hour: Number(openTime.split(':')[0]) || 9,
@@ -136,14 +187,10 @@ module.exports = async function handler(req, res) {
           llm_base_url: String(p.llm_base_url ?? current.llm_base_url).trim(),
           llm_model: String(p.llm_model ?? current.llm_model).trim(),
           backup_llm_model: String(p.backup_llm_model ?? current.backup_llm_model ?? '').trim(),
-
           wp_enabled: p.wp_enabled !== undefined ? Boolean(p.wp_enabled) : current.wp_enabled,
           wp_phone_number_id: String(p.wp_phone_number_id ?? current.wp_phone_number_id ?? '').trim(),
           wp_verify_token: String(p.wp_verify_token ?? current.wp_verify_token ?? '').trim(),
-          wp_owner_number:
-            p.wp_owner_number !== undefined
-              ? normalizePhone(p.wp_owner_number)
-              : current.wp_owner_number,
+          wp_owner_number: p.wp_owner_number !== undefined ? normalizePhone(p.wp_owner_number) : current.wp_owner_number,
           wp_security_mode: ['owner_only', 'whitelist', 'public'].includes(p.wp_security_mode)
             ? p.wp_security_mode
             : current.wp_security_mode || 'public',
@@ -164,28 +211,7 @@ module.exports = async function handler(req, res) {
 
         const { error } = await sb.from('bot_settings').update(updateData).eq('id', 1);
         if (error) throw error;
-        await logSecurityEvent('settings_updated', ip, 'Owner updated settings');
-        return res.status(200).json({ ok: true });
-      }
-
-      if (action === 'send_manual_wp') {
-        const to = normalizePhone(payload?.to);
-        const text = String(payload?.message || '').trim();
-        if (!to || !text) return res.status(400).json({ error: 'Recipient and message required' });
-
-        const settings = await getSettings();
-        const token = decryptSecret(settings.wp_access_token_enc);
-        await sendWhatsAppMessage(settings.wp_phone_number_id, token, to, text);
-
-        await sb.from('chat_messages').insert({
-          channel: 'whatsapp',
-          sender_id: to,
-          sender_name: payload?.sender_name || to,
-          role: 'assistant',
-          content: text,
-          is_ai_reply: false,
-          ai_tag_used: ''
-        });
+        await logSecurityEvent('settings_updated', ip, `${session.username} updated settings`);
         return res.status(200).json({ ok: true });
       }
 
@@ -193,26 +219,10 @@ module.exports = async function handler(req, res) {
         const num = normalizePhone(payload?.number);
         if (!num) return res.status(400).json({ error: 'Invalid phone number' });
         const settings = await getSettings();
-        const list = (settings.wp_blocked_numbers || '')
-          .split(',')
-          .map(normalizePhone)
-          .filter(Boolean);
+        const list = (settings.wp_blocked_numbers || '').split(',').map(normalizePhone).filter(Boolean);
         if (!list.includes(num)) list.push(num);
         await sb.from('bot_settings').update({ wp_blocked_numbers: list.join(', ') }).eq('id', 1);
         await logSecurityEvent('wp_number_blocked', ip, `Blocked number ${num}`);
-        return res.status(200).json({ ok: true });
-      }
-
-      if (action === 'add_faq') {
-        const trigger = String(payload?.trigger || '').trim();
-        const answer = String(payload?.answer || '').trim();
-        if (!trigger || !answer) return res.status(400).json({ error: 'Trigger and answer required' });
-        await sb.from('faqs').insert({ trigger_text: trigger, answer_text: answer });
-        return res.status(200).json({ ok: true });
-      }
-
-      if (action === 'delete_faq') {
-        await sb.from('faqs').delete().eq('id', Number(payload?.id));
         return res.status(200).json({ ok: true });
       }
 
@@ -236,7 +246,7 @@ module.exports = async function handler(req, res) {
 
       if (action === 'clear_chat') {
         await sb.from('chat_messages').delete().neq('id', 0);
-        await logSecurityEvent('chat_cleared', ip, 'Owner cleared all chat history');
+        await logSecurityEvent('chat_cleared', ip, `${session.username} cleared all chat history`);
         return res.status(200).json({ ok: true });
       }
 
@@ -246,14 +256,13 @@ module.exports = async function handler(req, res) {
         if (!settings.wp_owner_number) {
           return res.status(400).json({ error: 'Save your Owner WhatsApp Number first.' });
         }
-        const tag = settings.show_ai_tag ? `
-
-_${settings.ai_reply_tag}_` : '';
+        const tag = settings.show_ai_tag ? `\n\n_${settings.ai_reply_tag}_` : '';
         await sendWhatsAppMessage(
           settings.wp_phone_number_id,
           token,
           settings.wp_owner_number,
-          `✅ ${settings.bot_name || 'Personal Assistant'} is live and connected!${tag}`
+          `✅ ${settings.bot_name || 'Personal Assistant'} is live and connected!${tag}`,
+          settings
         );
         return res.status(200).json({ ok: true });
       }

@@ -26,7 +26,7 @@ module.exports = async function handler(req, res) {
   if (cleanUser === masterUser && verifyAdminPassword(password)) {
     const token = createSessionToken({ username: masterUser, role: 'admin', displayName: 'Master Admin' });
     setSessionCookie(res, token);
-    await logSecurityEvent('LOGIN_SUCCESS', `Master admin (${masterUser}) signed in`, ip);
+    await logSecurityEvent('LOGIN_SUCCESS', ip, `Master admin (${masterUser}) signed in`);
     return res.status(200).json({ ok: true, user: { username: masterUser, role: 'admin', displayName: 'Master Admin' } });
   }
 
@@ -46,7 +46,7 @@ module.exports = async function handler(req, res) {
         displayName: user.display_name || user.username
       });
       setSessionCookie(res, token);
-      await logSecurityEvent('LOGIN_SUCCESS', `User ${user.username} (${user.role}) signed in`, ip);
+      await logSecurityEvent('LOGIN_SUCCESS', ip, `User ${user.username} (${user.role}) signed in`);
       return res.status(200).json({
         ok: true,
         user: { username: user.username, role: user.role, displayName: user.display_name || user.username }
@@ -56,6 +56,6 @@ module.exports = async function handler(req, res) {
     // If app_users table isn't created yet, fall through to invalid credentials
   }
 
-  await logSecurityEvent('LOGIN_FAILED', `Failed login attempt for ID: ${cleanUser}`, ip);
+  await logSecurityEvent('LOGIN_FAILED', ip, `Failed login attempt for ID: ${cleanUser}`);
   return res.status(401).json({ error: 'Invalid User ID or Password.' });
 };
