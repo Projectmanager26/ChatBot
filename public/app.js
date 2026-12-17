@@ -51,10 +51,16 @@ async function api(url, method = 'GET', body = null) {
   const res = await fetch(url, opts);
   if (res.status === 401) {
     window.location.replace('/login.html');
-    throw new Error('Unauthorized');
+    throw new Error('Redirecting to login...');
   }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Request failed');
+  const text = await res.text();
+  let data = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`API returned HTTP ${res.status} (not JSON). Check Vercel logs or Env Variables.`);
+  }
+  if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
   return data;
 }
 
@@ -331,7 +337,7 @@ document.getElementById('testFileInput').addEventListener('change', (e) => {
 
 async function loadDashboard() {
   const data = await api('/api/admin');
-  document.body.classList.remove('auth-loading');
+  const ov = document.getElementById('bootOverlay'); if (ov) ov.classList.add('hidden');
 
   const s = data.settings;
   state.settings = s;
@@ -580,5 +586,23 @@ document.getElementById('logoutBtn').onclick = async () => {
   window.location.replace('/login.html');
 };
 
-// Initial Load
-Promise.all([loadDashboard(), loadTestChat()]).catch(() => {});
+// Initial Load (never fail silently)
+(async function init() {
+  try {
+    await loadDashboard();
+    await loadTestChat().catch(() => {});
+  } catch (err) {
+    if (String(err.message).includes('Redirecting')) return;
+    const title = document.getElementById('bootTitle');
+    const sub = document.getElementById('bootSub');
+    const errEl = document.getElementById('bootErr');
+    const actions = document.getElementById('bootActions');
+    if (title) title.textContent = 'Unable to Load Dashboard';
+    if (sub) sub.textContent = 'Check your Vercel Environment Variables & Supabase SQL schema:';
+    if (errEl) {
+      errEl.textContent = err.message;
+      errEl.style.display = 'block';
+    }
+    if (actions) actions.style.display = 'flex';
+  }
+})();

@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
         sb.from('security_logs').select('*').order('id', { ascending: false }).limit(25),
         sb
           .from('chat_messages')
-          .select('id, channel, sender_id, sender_name, role, content, is_ai_reply, ai_tag_used, created_at')
+          .select('*')
           .order('id', { ascending: false })
           .limit(300),
         sb.from('chat_messages').select('*', { count: 'exact', head: true })
