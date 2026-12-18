@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatFlow · Personal AI & WhatsApp Dashboard</title>
+  <title>ChatFlow v4.0 Pro OS · Personal AI &amp; WhatsApp Dashboard</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <link rel="stylesheet" href="/style.css" />
 </head>
@@ -11,8 +11,8 @@
   <div id="bootOverlay">
     <div class="boot-box">
       <div style="font-size:28px;color:#6366f1;margin-bottom:10px;"><i class="fas fa-robot"></i></div>
-      <div id="bootTitle" style="font-size:17px;font-weight:700;">Loading Personal AI Dashboard...</div>
-      <div id="bootSub" style="font-size:13px;color:#94a3b8;margin-top:6px;">Checking secure session</div>
+      <div id="bootTitle" style="font-size:17px;font-weight:700;">Loading ChatFlow v4.0 Pro OS...</div>
+      <div id="bootSub" style="font-size:13px;color:#94a3b8;margin-top:6px;">Verifying secure session</div>
       <div id="bootErr" class="boot-err" style="display:none;"></div>
       <div id="bootActions" style="display:none;gap:10px;justify-content:center;margin-top:16px;">
         <button class="btn btn-primary" onclick="window.location.href='/login.html'">Go to Login</button>
@@ -27,6 +27,7 @@
       <div class="logo-area">
         <div class="logo-icon"><i class="fas fa-robot"></i></div>
         <span class="logo-text" id="headerBotName">Personal Assistant</span>
+        <span class="badge badge-purple" id="headerModeBadge" style="margin-left:6px;">NORMAL</span>
       </div>
       <div class="header-actions">
         <span class="badge badge-blue" id="currentUserBadge" style="display:none;"></span>
@@ -46,25 +47,26 @@
         <div class="nav-section">
           <div class="nav-title">Workspace</div>
           <div class="nav-item active" data-tab="dashboard"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></div>
-          <div class="nav-item" data-tab="conversations"><i class="fab fa-whatsapp"></i> <span>All Chats (WP)</span></div>
+          <div class="nav-item perm-view-chats" data-tab="conversations"><i class="fab fa-whatsapp"></i> <span>All Chats (WP)</span></div>
         </div>
 
         <div class="nav-section">
-          <div class="nav-title">WhatsApp</div>
+          <div class="nav-title">WhatsApp &amp; Controls</div>
           <div class="nav-item admin-only" data-tab="whatsapp"><i class="fas fa-plug"></i> <span>WhatsApp Hub</span></div>
-          <div class="nav-item" data-tab="configuration"><i class="fas fa-comment-dots"></i> <span>Replies &amp; FAQs</span></div>
+          <div class="nav-item admin-only" data-tab="limits"><i class="fas fa-stopwatch"></i> <span>Limits &amp; Timing</span></div>
+          <div class="nav-item perm-edit-faqs" data-tab="configuration"><i class="fas fa-book-open"></i> <span>Replies &amp; Knowledge</span></div>
         </div>
 
         <div class="nav-section admin-only">
-          <div class="nav-title">API &amp; Automation</div>
-          <div class="nav-item admin-only" data-tab="ai"><i class="fas fa-key"></i> <span>API &amp; Models</span></div>
-          <div class="nav-item admin-only" data-tab="schedule"><i class="fas fa-calendar-alt"></i> <span>Schedule &amp; Alerts</span></div>
+          <div class="nav-title">Automation &amp; AI</div>
+          <div class="nav-item admin-only" data-tab="ai"><i class="fas fa-brain"></i> <span>API, Models &amp; Modes</span></div>
+          <div class="nav-item admin-only" data-tab="schedule"><i class="fas fa-bell"></i> <span>Schedule &amp; Digest</span></div>
         </div>
 
         <div class="nav-section admin-only">
           <div class="nav-title">Administration</div>
           <div class="nav-item admin-only" data-tab="users"><i class="fas fa-users-cog"></i> <span>Users &amp; Access</span></div>
-          <div class="nav-item admin-only" data-tab="security"><i class="fas fa-shield-alt"></i> <span>Security Logs</span></div>
+          <div class="nav-item admin-only" data-tab="security"><i class="fas fa-shield-alt"></i> <span>Security &amp; Backup</span></div>
         </div>
       </div>
 
@@ -76,22 +78,22 @@
             <div class="kpi-card">
               <div class="kpi-label"><i class="fas fa-comment-dots" style="color:#4f46e5;"></i> Total Messages</div>
               <div class="kpi-value" id="kpiTotalMsgs">0</div>
-              <div class="kpi-trend">Saved in Supabase</div>
+              <div class="kpi-trend" id="kpiUrgentTrend">Saved in Supabase</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label"><i class="fas fa-bolt" style="color:#00a884;"></i> Today's AI Replies</div>
+              <div class="kpi-label"><i class="fas fa-bolt" style="color:#00a884;"></i> Whole-Bot AI Today</div>
               <div class="kpi-value" id="kpiUsage">0 / 100</div>
-              <div class="kpi-trend">Token limit protected</div>
+              <div class="kpi-trend" id="kpiPerUserHint">Per-person cap: 15/day</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label"><i class="fas fa-users" style="color:#4f46e5;"></i> Active Chats</div>
-              <div class="kpi-value" id="kpiContacts">0</div>
-              <div class="kpi-trend">WhatsApp + Web</div>
+              <div class="kpi-label"><i class="fas fa-piggy-bank" style="color:#16a34a;"></i> FAQ Tokens Saved</div>
+              <div class="kpi-value" id="kpiFaqSaved">0</div>
+              <div class="kpi-trend" id="kpiContactsTrend">0 active chats</div>
             </div>
             <div class="kpi-card">
               <div class="kpi-label"><i class="fas fa-microchip" style="color:#4f46e5;"></i> Active AI Model</div>
               <div class="kpi-value" id="kpiModel" style="font-size:15px;">Not set</div>
-              <div class="kpi-trend">Change in API &amp; Models</div>
+              <div class="kpi-trend">Change in API, Models &amp; Modes</div>
             </div>
           </div>
 
@@ -104,11 +106,11 @@
                     <div class="chat-title" id="chatHeaderTitle">Personal Assistant (Test Chat)</div>
                     <div class="chat-subtitle">
                       <span class="status-dot" id="chatSubDot" style="width:8px;height:8px;"></span>
-                      <span id="chatSubText">Online · WhatsApp Preview</span>
+                      <span id="chatSubText">Online · Test Chat works 24/7</span>
                     </div>
                   </div>
                 </div>
-                <button class="btn btn-outline" id="goAllChatsBtn" style="padding:6px 12px;font-size:12px;">
+                <button class="btn btn-outline perm-view-chats" id="goAllChatsBtn" style="padding:6px 12px;font-size:12px;">
                   <i class="fab fa-whatsapp" style="color:#00a884;"></i> View All WP Chats
                 </button>
               </div>
@@ -127,9 +129,15 @@
 
             <div class="control-panel">
               <div class="card admin-only">
+                <div class="card-title"><i class="fas fa-sliders-h" style="color:#4f46e5;"></i> One-Click Mode Switcher</div>
+                <div class="mode-pills" id="quickModePills"></div>
+                <div class="text-muted mt-12">Also switchable via WhatsApp: <code>/mode busy</code>, <code>/mode normal</code>, <code>/digest</code></div>
+              </div>
+
+              <div class="card perm-toggle-bot">
                 <div class="card-title"><i class="fas fa-power-off" style="color:#4f46e5;"></i> Bot Controls</div>
                 <div class="toggle-row">
-                  <span class="toggle-label">Bot Active (Web + WP)</span>
+                  <span class="toggle-label">Bot Active (WhatsApp)</span>
                   <div class="toggle-switch active" id="quickBotToggle"></div>
                 </div>
                 <div class="flex-row mt-12">
@@ -157,24 +165,16 @@
                   <i class="fas fa-save"></i> Save Schedule
                 </button>
               </div>
-
-              <div class="card">
-                <div class="card-title"><i class="fas fa-bolt" style="color:#4f46e5;"></i> Quick Jump</div>
-                <button class="btn btn-outline mb-8 admin-only" style="width:100%;" data-jump="whatsapp"><i class="fab fa-whatsapp" style="color:#00a884;"></i> WhatsApp Hub</button>
-                <button class="btn btn-outline mb-8" style="width:100%;" data-jump="configuration"><i class="fas fa-comment-dots"></i> Replies &amp; FAQs</button>
-                <button class="btn btn-outline mb-8 admin-only" style="width:100%;" data-jump="ai"><i class="fas fa-key"></i> API &amp; Models</button>
-                <button class="btn btn-outline admin-only" style="width:100%;" data-jump="users"><i class="fas fa-users-cog"></i> Users &amp; Access</button>
-              </div>
             </div>
           </div>
         </div>
 
-        <!-- 2. ALL CHATS (WP) TAB -->
+        <!-- 2. ALL CHATS (WP) TAB WITH CONTACT INTELLIGENCE & TAKEOVER -->
         <div class="tab-panel" id="tab-conversations">
           <div class="wp-inbox">
             <div class="wp-contact-list">
               <div class="wp-search-box">
-                <input type="text" id="contactSearch" placeholder="Search WhatsApp number or name..." />
+                <input type="text" id="contactSearch" placeholder="Search WhatsApp number, tag, or name..." />
               </div>
               <div class="wp-contacts-scroll" id="contactList"></div>
             </div>
@@ -188,20 +188,43 @@
                     <div class="chat-subtitle" id="inboxSub">All WhatsApp &amp; Web chats appear on the left</div>
                   </div>
                 </div>
-                <button class="btn btn-danger admin-only" id="blockContactBtn" style="display:none;padding:6px 12px;font-size:12px;">
-                  <i class="fas fa-ban"></i> Block Number
-                </button>
+                <div class="flex-row" style="gap:6px;">
+                  <button class="btn btn-outline admin-only" id="clearUrgentBtn" style="display:none;padding:6px 10px;font-size:12px;">
+                    <i class="fas fa-check"></i> Clear Urgent
+                  </button>
+                  <button class="btn btn-danger admin-only" id="blockContactBtn" style="display:none;padding:6px 12px;font-size:12px;">
+                    <i class="fas fa-ban"></i> Block
+                  </button>
+                </div>
+              </div>
+
+              <!-- Per-Contact Dynamic Intelligence Toolbar (Admin Only) -->
+              <div class="inbox-controls-bar admin-only" id="contactControlsBar" style="display:none;">
+                <span class="badge badge-blue" id="contactUsageBadge">0 / 15 today</span>
+                <button class="btn btn-outline" id="resetContactUsageBtn" style="padding:4px 8px;font-size:11.5px;">Reset Count</button>
+                <select id="contactTagSelect" title="Contact Tag / Persona">
+                  <option value="default">Tag: Default</option>
+                  <option value="friend">Tag: Friend (Casual)</option>
+                  <option value="work">Tag: Work (Formal)</option>
+                  <option value="family">Tag: Family (Warm)</option>
+                  <option value="vip">Tag: VIP (No Limit)</option>
+                  <option value="muted">Tag: Muted (No AI)</option>
+                </select>
+                <input type="number" id="contactLimitOverride" placeholder="Limit (blank=default, -1=∞)" style="width:155px;" />
+                <input type="text" id="contactCustomPrompt" placeholder="Optional contact tone/note..." style="flex:1;min-width:140px;" />
+                <button class="btn btn-primary" id="saveContactProfileBtn" style="padding:5px 10px;font-size:11.5px;">Save</button>
+                <button class="btn btn-outline" id="toggleContactMuteBtn" style="padding:5px 10px;font-size:11.5px;">Mute AI 45m</button>
               </div>
 
               <div class="messages" id="inboxMessages">
                 <div style="margin:auto;text-align:center;color:#667781;font-size:14px;">
                   <i class="fab fa-whatsapp" style="font-size:40px;color:#00a884;margin-bottom:10px;display:block;"></i>
-                  Select any chat from the left to view full history &amp; send a manual WhatsApp reply.
+                  Select any chat from the left to view full history, tag contacts, reset limits, or send a manual reply.
                 </div>
               </div>
 
-              <div class="chat-input-area" id="inboxReplyBar" style="display:none;">
-                <input type="text" class="chat-input" id="manualWpInput" placeholder="Send a manual reply directly to this WhatsApp user..." />
+              <div class="chat-input-area perm-manual-reply" id="inboxReplyBar" style="display:none;">
+                <input type="text" class="chat-input" id="manualWpInput" placeholder="Send a manual reply (auto-pauses AI for this contact)..." />
                 <button class="send-btn" id="manualWpSendBtn" title="Send Manual WhatsApp Reply"><i class="fas fa-paper-plane"></i></button>
               </div>
             </div>
@@ -212,9 +235,9 @@
         <div class="tab-panel" id="tab-whatsapp">
           <div class="page-content">
             <div class="page-title">WhatsApp Hub</div>
-            <div class="page-subtitle">Connect your personal WhatsApp through Supabase with zero Cloudflare tunnels, zero URL pasting, and no Vercel redeploys.</div>
+            <div class="page-subtitle">Zero-Tunnel Supabase Bridge connection, access rules, silent ignore list, and VIP exemptions.</div>
 
-            <div class="card" style="max-width:860px; margin-bottom:16px; border:1px solid #bbf7d0;">
+            <div class="card" style="max-width:880px; margin-bottom:16px; border:1px solid #bbf7d0;">
               <div class="card-title" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
                 <span><i class="fab fa-whatsapp" style="color:#00a884;"></i> Personal WhatsApp Link (Zero-Tunnel Supabase Bridge)</span>
                 <div style="display:flex; gap:6px; align-items:center;">
@@ -222,7 +245,7 @@
                   <span class="badge badge-amber" id="wahaStatusBadge">Checking...</span>
                 </div>
               </div>
-              <p class="text-muted mb-8">No Cloudflare URL, no ngrok, and no pasting links. Your laptop Docker bridge connects straight to Supabase in the background.</p>
+              <p class="text-muted mb-8">Auto-restarts on PC boot (<code>WHATSAPP_RESTART_ALL_SESSIONS=True</code>) and syncs live delays &amp; rules from Supabase every ~3 seconds.</p>
               <div class="flex-row mb-8">
                 <button class="btn btn-wp" id="wahaStartBtn"><i class="fas fa-qrcode"></i> Start &amp; Get QR</button>
                 <button class="btn btn-outline" id="wahaRefreshQrBtn"><i class="fas fa-sync-alt"></i> Refresh Status / QR</button>
@@ -230,7 +253,7 @@
               </div>
               <div id="wahaMsg" class="text-muted" style="margin-top:6px;"></div>
               <div id="wahaWebhookNote" class="list-item" style="display:none; margin-top:10px; background:#fffbeb; border-color:#fde68a;">
-                <span><i class="fas fa-exclamation-triangle" style="color:#d97706;"></i> Old webhook detected in WAHA. Click <strong>Start &amp; Get QR</strong> once to switch it to the Zero-Tunnel bridge.</span>
+                <span><i class="fas fa-exclamation-triangle" style="color:#d97706;"></i> Click <strong>Start &amp; Get QR</strong> once to bind the v4.0 <code>message.any</code> bridge hook (enables phone Human Takeover).</span>
               </div>
               <div id="wahaQrBox" style="display:none; margin-top:14px; text-align:center; padding:16px; background:#f8fafc; border-radius:14px; border:1px solid #e2e8f0;">
                 <img id="wahaQrImg" src="" alt="WhatsApp QR Code" style="width:240px; height:240px; border-radius:10px; background:#fff; padding:8px;" />
@@ -238,7 +261,7 @@
               </div>
 
               <details style="margin-top:14px; padding:10px 12px; background:#f8fafc; border-radius:10px; border:1px solid #e2e8f0;">
-                <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:#475569;">Advanced: Switch to Direct URL Mode (Only if you move WAHA to Render later)</summary>
+                <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:#475569;">Advanced: Direct URL Mode (Only if moving WAHA to Render later)</summary>
                 <div class="grid-2 mt-12">
                   <div class="form-group">
                     <label>Connection Mode</label>
@@ -248,7 +271,7 @@
                     </select>
                   </div>
                   <div class="form-group">
-                    <label>Direct WAHA URL (only used in Direct mode)</label>
+                    <label>Direct WAHA URL</label>
                     <input type="text" class="form-input" id="wahaTunnelUrlInput" placeholder="https://my-waha.onrender.com" />
                   </div>
                 </div>
@@ -256,8 +279,8 @@
               </details>
             </div>
 
-            <div class="card" style="max-width:860px;">
-              <div class="card-title"><i class="fas fa-sliders-h" style="color:#00a884;"></i> Auto-Reply &amp; Access Rules</div>
+            <div class="card" style="max-width:880px;">
+              <div class="card-title"><i class="fas fa-sliders-h" style="color:#00a884;"></i> Access Control, Silent Ignore &amp; VIP Lists</div>
               <div class="toggle-row">
                 <span class="toggle-label">Enable WhatsApp Auto-Replies</span>
                 <div class="toggle-switch active" id="wpEnabledToggle"></div>
@@ -267,14 +290,26 @@
                 <div class="form-group">
                   <label>Who Can Message Your WhatsApp Bot?</label>
                   <select class="form-select" id="wp_security_mode">
-                    <option value="public">Anyone (Public — with Blocklist Protection)</option>
+                    <option value="public">Anyone (Public — with Blocklist &amp; Ignore List)</option>
+                    <option value="known_only">Known / Existing Chats Only (Ignores New Strangers)</option>
                     <option value="whitelist">Whitelist Only (Owner + Allowed Numbers)</option>
                     <option value="owner_only">Owner Only (100% Private)</option>
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Your Owner WhatsApp Number (for /pause, /resume, /status)</label>
+                  <label>Your Owner WhatsApp Number (for /pause, /resume, /mode, /digest &amp; alerts)</label>
                   <input class="form-input" id="wp_owner_number" placeholder="e.g. 919876543210" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Silent Ignore / No-AI Numbers (comma-separated — skips AI without blocking)</label>
+                  <input class="form-input" id="ignored_numbers" placeholder="e.g. family, professors: 9198..., 9199..." />
+                </div>
+                <div class="form-group">
+                  <label>VIP Numbers (exempt from individual &amp; burst limits)</label>
+                  <input class="form-input" id="vip_numbers" placeholder="e.g. 9198..., 9197..." />
                 </div>
               </div>
 
@@ -284,7 +319,7 @@
                   <input class="form-input" id="wp_blocked_numbers" placeholder="e.g. 919111111111" />
                 </div>
                 <div class="form-group">
-                  <label>Allowed Numbers (only used in Whitelist mode)</label>
+                  <label>Allowed Numbers (used in Whitelist &amp; Known-Only modes)</label>
                   <input class="form-input" id="wp_allowed_numbers" placeholder="e.g. 9198..., 9199..." />
                 </div>
               </div>
@@ -322,64 +357,238 @@
           </div>
         </div>
 
-        <!-- 4. REPLIES & FAQS TAB (AVAILABLE TO USER + ADMIN) -->
-        <div class="tab-panel" id="tab-configuration">
+        <!-- 4. LIMITS & TIMING TAB (100% DYNAMIC PHASE 1 CONTROLS) -->
+        <div class="tab-panel" id="tab-limits">
           <div class="page-content">
-            <div class="page-title">Replies &amp; Zero-Token FAQs</div>
-            <div class="page-subtitle">Manage instant FAQ replies (uses 0 AI tokens) and customize bot reply messages.</div>
+            <div class="page-title">Limits, Active Hours &amp; Custom Delays</div>
+            <div class="page-subtitle">100% dynamic — every change syncs automatically to your local WhatsApp bridge within ~3 seconds (zero restarts).</div>
 
-            <div class="card mb-8" style="max-width:860px; margin-bottom:16px;">
-              <div class="card-title"><i class="fas fa-bolt" style="color:#4f46e5;"></i> Zero-Token FAQ Instant Replies</div>
-              <div class="flex-row">
-                <input class="form-input" style="flex:1; min-width:160px;" id="faqTrigger" placeholder="Exact trigger (e.g. hi)" />
-                <input class="form-input" style="flex:2; min-width:220px;" id="faqAnswer" placeholder="Instant reply (uses 0 AI tokens)" />
-                <button class="btn btn-primary" id="addFaqBtn"><i class="fas fa-plus"></i> Add FAQ</button>
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-title"><i class="fas fa-moon" style="color:#4f46e5;"></i> Active Hours &amp; Silent Behavior</div>
+                <p class="section-hint">Active hours run before FAQs and file replies, so off-hours stay completely quiet when set to Silent.</p>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label>Open Time (IST)</label>
+                    <input type="time" class="form-input" id="lim_open_time" value="09:00" />
+                  </div>
+                  <div class="form-group">
+                    <label>Close Time (IST)</label>
+                    <input type="time" class="form-input" id="lim_close_time" value="22:00" />
+                  </div>
+                </div>
+                <div class="toggle-row">
+                  <span class="toggle-label">Enforce Active Hours Schedule</span>
+                  <div class="toggle-switch active" id="limSchedToggle"></div>
+                </div>
+                <div class="grid-2 mt-12">
+                  <div class="form-group">
+                    <label>Outside Active Hours Behavior</label>
+                    <select class="form-select" id="off_hours_mode">
+                      <option value="silent">Completely Silent (Recommended — Sends Nothing)</option>
+                      <option value="once">Send Offline Reply Once per Cooldown Window</option>
+                      <option value="always">Send Offline Reply Every Time</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label>Offline "Once" Cooldown (Hours)</label>
+                    <input type="number" class="form-input" id="off_hours_cooldown_hours" min="1" max="168" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>When Bot Is Manually Paused</label>
+                  <select class="form-select" id="paused_mode">
+                    <option value="silent">Completely Silent (Sends Nothing)</option>
+                    <option value="reply">Reply "Assistant is paused"</option>
+                  </select>
+                </div>
               </div>
-              <div id="faqList"></div>
+
+              <div class="card">
+                <div class="card-title"><i class="fas fa-tachometer-alt" style="color:#4f46e5;"></i> Individual, Whole-Bot &amp; Burst Chat Limits</div>
+                <p class="section-hint">Prevents any single contact from draining your daily AI quota. Set Per-Person or Burst to 0 to disable.</p>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label>Whole-Bot Daily AI Limit</label>
+                    <input type="number" class="form-input" id="lim_max_daily_messages" min="1" />
+                  </div>
+                  <div class="form-group">
+                    <label>Per-Person Daily AI Limit (0 = ∞)</label>
+                    <input type="number" class="form-input" id="max_daily_per_user" min="0" />
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label>Burst Cap (Replies per Contact, 0 = off)</label>
+                    <input type="number" class="form-input" id="burst_limit_count" min="0" />
+                  </div>
+                  <div class="form-group">
+                    <label>Burst Window (Minutes)</label>
+                    <input type="number" class="form-input" id="burst_window_minutes" min="1" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>When Daily Limit Is Reached</label>
+                  <select class="form-select" id="limit_reached_mode">
+                    <option value="silent">Stay Silent (Recommended)</option>
+                    <option value="once">Send Limit Notice Once per Day</option>
+                    <option value="always">Send Limit Notice Every Time</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Limit Reached Message (only used if not Silent)</label>
+                  <input class="form-input" id="limit_reached_reply" />
+                </div>
+                <div class="toggle-row">
+                  <span class="toggle-label">Count Zero-Token FAQs toward Per-Person Limit</span>
+                  <div class="toggle-switch" id="faqCountsToggle"></div>
+                </div>
+              </div>
             </div>
 
-            <div class="card admin-only" style="max-width:860px;">
-              <div class="card-title"><i class="fas fa-tag" style="color:#4f46e5;"></i> Bot Name, AI Tag &amp; Default Messages</div>
-              <div class="form-group">
-                <label>Bot Display Name</label>
-                <input class="form-input" id="bot_name" />
+            <div class="card mt-12">
+              <div class="card-title"><i class="fas fa-hourglass-half" style="color:#00a884;"></i> Custom Delays, Grouping, Typing &amp; Human Takeover</div>
+              <p class="section-hint">Runs directly inside your local Docker bridge so replies feel natural, never double-send, and stop when you jump into a chat.</p>
+
+              <div class="grid-3">
+                <div class="form-group">
+                  <label>Group Rapid Messages (Debounce Sec)</label>
+                  <input type="number" class="form-input" id="debounce_seconds" min="0" max="60" />
+                </div>
+                <div class="form-group">
+                  <label>Arrival Reply Delay Min (Sec)</label>
+                  <input type="number" class="form-input" id="reply_delay_min_sec" min="0" max="120" />
+                </div>
+                <div class="form-group">
+                  <label>Arrival Reply Delay Max (Sec)</label>
+                  <input type="number" class="form-input" id="reply_delay_max_sec" min="0" max="180" />
+                </div>
+                <div class="form-group">
+                  <label>Gap Between 2 AI Replies — Same Chat (Sec)</label>
+                  <input type="number" class="form-input" id="same_chat_cooldown_sec" min="0" max="600" />
+                </div>
+                <div class="form-group">
+                  <label>Global Gap Between Any 2 Bot Replies (Sec)</label>
+                  <input type="number" class="form-input" id="global_reply_gap_sec" min="0" max="120" />
+                </div>
+                <div class="form-group">
+                  <label>Ignore Old Messages on Startup (Max Age Sec)</label>
+                  <input type="number" class="form-input" id="stale_message_max_age_sec" min="0" max="3600" />
+                </div>
               </div>
 
-              <div class="toggle-row">
-                <span class="toggle-label">Show AI Tag below every AI reply (Web &amp; WhatsApp)</span>
-                <div class="toggle-switch active" id="showAiTagToggle"></div>
+              <div class="grid-2 mt-12">
+                <div>
+                  <div class="toggle-row">
+                    <span class="toggle-label">Show WhatsApp "typing..." Before Sending</span>
+                    <div class="toggle-switch active" id="typingIndicatorToggle"></div>
+                  </div>
+                  <div class="toggle-row">
+                    <span class="toggle-label">Send Read Receipt (Blue Ticks) Before Typing</span>
+                    <div class="toggle-switch active" id="markSeenToggle"></div>
+                  </div>
+                  <div class="toggle-row">
+                    <span class="toggle-label">Human Takeover: Auto-Mute AI When You Reply</span>
+                    <div class="toggle-switch active" id="humanTakeoverToggle"></div>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Human Takeover Auto-Mute Duration (Minutes)</label>
+                  <input type="number" class="form-input" id="human_takeover_minutes" min="1" max="1440" />
+                  <div class="text-muted mt-12">Works both when you reply from your phone AND when you send a manual reply from All Chats (WP).</div>
+                </div>
               </div>
 
-              <div class="form-group mt-12">
-                <label>AI Reply Tag Text (shown below AI replies)</label>
-                <input class="form-input" id="ai_reply_tag" placeholder="Reply by personal assistant" />
-              </div>
-
-              <div class="form-group">
-                <label>Non-Text File Auto-Reply (when someone sends images, audio, video, PDF, or stickers)</label>
-                <textarea class="form-textarea" id="non_text_reply" rows="3"></textarea>
-              </div>
-
-              <div class="form-group">
-                <label>Offline Auto-Reply (outside scheduled hours)</label>
-                <textarea class="form-textarea" id="offline_reply" rows="2"></textarea>
-              </div>
-
-              <button class="btn btn-primary" id="saveConfigBtn"><i class="fas fa-save"></i> Save Reply Settings</button>
+              <button class="btn btn-primary mt-12" id="saveLimitsTimingBtn"><i class="fas fa-save"></i> Save All Limits &amp; Timing Rules</button>
             </div>
           </div>
         </div>
 
-        <!-- 5. API & MODELS TAB (ADMIN ONLY) -->
+        <!-- 5. REPLIES & KNOWLEDGE TAB -->
+        <div class="tab-panel" id="tab-configuration">
+          <div class="page-content">
+            <div class="page-title">Replies, Zero-Token FAQs &amp; Mini Knowledge Base</div>
+            <div class="page-subtitle">Instant 0-token FAQ triggers, keyword-injected knowledge cards, default reply messages, and optional Media AI.</div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-title"><i class="fas fa-bolt" style="color:#4f46e5;"></i> Zero-Token FAQ Instant Replies</div>
+                <div class="form-group">
+                  <input class="form-input mb-8" id="faqTrigger" placeholder="Exact trigger (e.g. hi)" />
+                  <input class="form-input mb-8" id="faqAnswer" placeholder="Instant reply (uses 0 AI tokens)" />
+                  <button class="btn btn-primary" id="addFaqBtn"><i class="fas fa-plus"></i> Add FAQ</button>
+                </div>
+                <div id="faqList"></div>
+              </div>
+
+              <div class="card admin-only">
+                <div class="card-title"><i class="fas fa-book" style="color:#00a884;"></i> Mini Knowledge Base Cards</div>
+                <p class="section-hint">Only cards matching a keyword in the user's message are injected into AI context—accurate answers with minimal tokens.</p>
+                <div class="form-group">
+                  <input class="form-input mb-8" id="kbTitle" placeholder="Card title (e.g. Office / Class Hours)" />
+                  <input class="form-input mb-8" id="kbKeywords" placeholder="Trigger keywords (comma-separated: college, class, free, meet)" />
+                  <textarea class="form-textarea mb-8" id="kbContent" rows="2" placeholder="Facts the AI should know when those keywords appear..."></textarea>
+                  <button class="btn btn-wp" id="addKbBtn"><i class="fas fa-plus"></i> Add Knowledge Card</button>
+                </div>
+                <div id="kbList"></div>
+              </div>
+            </div>
+
+            <div class="card admin-only mt-12" style="max-width:880px;">
+              <div class="card-title"><i class="fas fa-tag" style="color:#4f46e5;"></i> Bot Name, AI Tag, Offline Text &amp; Media AI</div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Bot Display Name</label>
+                  <input class="form-input" id="bot_name" />
+                </div>
+                <div class="form-group">
+                  <label>AI Reply Tag Text</label>
+                  <input class="form-input" id="ai_reply_tag" placeholder="Reply by personal assistant" />
+                </div>
+              </div>
+
+              <div class="toggle-row">
+                <span class="toggle-label">Show AI Tag below every AI reply</span>
+                <div class="toggle-switch active" id="showAiTagToggle"></div>
+              </div>
+
+              <div class="grid-2 mt-12">
+                <div>
+                  <div class="toggle-row">
+                    <span class="toggle-label">Enable Gemini Vision/Audio for Images &amp; Voice Notes</span>
+                    <div class="toggle-switch" id="mediaAiToggle"></div>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Daily Media AI Limit (Images + Voice Notes)</label>
+                  <input type="number" class="form-input" id="media_ai_daily_limit" min="1" max="500" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Non-Text File Auto-Reply (used when Media AI is off or for PDFs/stickers)</label>
+                <textarea class="form-textarea" id="non_text_reply" rows="2"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label>Offline Auto-Reply (only sent if Outside Active Hours is not Silent)</label>
+                <textarea class="form-textarea" id="offline_reply" rows="2"></textarea>
+              </div>
+
+              <button class="btn btn-primary" id="saveConfigBtn"><i class="fas fa-save"></i> Save Reply &amp; Media Settings</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. API, MODELS & MODES TAB (ADMIN ONLY) -->
         <div class="tab-panel" id="tab-ai">
           <div class="page-content">
-            <div class="page-title">API &amp; Models</div>
-            <div class="page-subtitle">All AI provider keys, endpoints, model selections, system prompts, and daily limits grouped in one place.</div>
+            <div class="page-title">API, Models &amp; Switchable Modes</div>
+            <div class="page-subtitle">Configure your encrypted AI keys, primary/backup models, personality, and custom 1-click profile modes.</div>
 
             <div class="grid-2">
               <div class="card">
                 <div class="card-title"><i class="fas fa-key" style="color:#4f46e5;"></i> API Key &amp; Model Selector</div>
-
                 <div class="form-group">
                   <label>AI Provider Preset</label>
                   <select class="form-select" id="llm_provider">
@@ -391,46 +600,38 @@
                     <option value="custom">Custom OpenAI-Compatible URL</option>
                   </select>
                 </div>
-
                 <div class="form-group">
                   <label>API Base URL</label>
                   <input class="form-input" id="llm_base_url" />
                 </div>
-
                 <div class="form-group">
                   <label>AI API Key <span id="llmKeyStatus" class="text-muted"></span></label>
                   <input type="password" class="form-input" id="llm_api_key" placeholder="Paste API key (stored AES-256 encrypted)" />
                 </div>
-
                 <div class="form-group">
                   <label>Select Primary Reply Model</label>
                   <select class="form-select" id="modelPresetSelect"></select>
                 </div>
-
                 <div class="form-group">
-                  <label>Active Model ID (auto-filled or type any custom model)</label>
+                  <label>Active Model ID</label>
                   <input class="form-input" id="llm_model" placeholder="e.g. gemini-3.5-flash-lite" />
                 </div>
-
                 <div class="form-group">
-                  <label>Backup Fallback Model (if primary fails)</label>
+                  <label>Backup Fallback Model</label>
                   <input class="form-input" id="backup_llm_model" placeholder="e.g. gemini-4-hydrogen" />
                 </div>
               </div>
 
               <div class="card">
                 <div class="card-title"><i class="fas fa-brain" style="color:#4f46e5;"></i> System Prompt, Memory &amp; Token Limits</div>
-
                 <div class="form-group">
                   <label>System Prompt (Bot Personality &amp; Rules)</label>
                   <textarea class="form-textarea" id="system_prompt" rows="4"></textarea>
                 </div>
-
                 <div class="form-group">
-                  <label>AI Long-Term Memory (Facts the bot remembers)</label>
+                  <label>AI Long-Term Memory</label>
                   <textarea class="form-textarea" id="ai_memory" rows="3"></textarea>
                 </div>
-
                 <div class="flex-row">
                   <div class="form-group" style="flex:1; min-width:90px;">
                     <label>Daily Msg Limit</label>
@@ -445,56 +646,105 @@
                     <input type="number" class="form-input" id="history_window" min="1" />
                   </div>
                 </div>
-
-                <button class="btn btn-primary" style="width:100%;" id="saveAiBtn">
-                  <i class="fas fa-save"></i> Save AI &amp; Model Settings
-                </button>
+                <button class="btn btn-primary" style="width:100%;" id="saveAiBtn"><i class="fas fa-save"></i> Save AI &amp; Model Settings</button>
               </div>
+            </div>
+
+            <div class="card mt-12">
+              <div class="card-title"><i class="fas fa-layer-group" style="color:#7e22ce;"></i> Custom Dynamic Modes (Switch via Dashboard or <code>/mode key</code>)</div>
+              <div class="grid-3">
+                <div class="form-group">
+                  <label>Mode Key (no spaces, e.g. travel)</label>
+                  <input class="form-input" id="modeKeyInput" placeholder="e.g. travel" />
+                </div>
+                <div class="form-group">
+                  <label>Display Label</label>
+                  <input class="form-input" id="modeLabelInput" placeholder="e.g. Traveling" />
+                </div>
+                <div class="form-group">
+                  <label>Per-User Limit in This Mode</label>
+                  <input type="number" class="form-input" id="modePerUserLimit" value="8" min="0" />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Extra Prompt Instruction for This Mode</label>
+                  <input class="form-input" id="modePromptAddon" placeholder="e.g. I am traveling today; keep replies brief and mention I'll respond tonight." />
+                </div>
+                <div class="form-group">
+                  <label>Bot State in This Mode</label>
+                  <select class="form-select" id="modeBotEnabled">
+                    <option value="true">Active (Replies Allowed in Active Hours)</option>
+                    <option value="false">Completely Silent (Paused)</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn btn-primary mb-8" id="saveCustomModeBtn"><i class="fas fa-plus"></i> Save / Update Mode</button>
+              <div id="modesManageList"></div>
             </div>
           </div>
         </div>
 
-        <!-- 6. SCHEDULE & ALERTS TAB (ADMIN ONLY) -->
+        <!-- 7. SCHEDULE, DIGEST & URGENT ALERTS TAB (ADMIN ONLY) -->
         <div class="tab-panel" id="tab-schedule">
           <div class="page-content">
-            <div class="page-title">Schedule &amp; Daily Notifications</div>
-            <div class="page-subtitle">Control bot active hours (IST) and schedule automatic reminders to your Dashboard or Owner WhatsApp.</div>
+            <div class="page-title">Schedule, Daily Digest &amp; Urgent Escalation</div>
+            <div class="page-subtitle">Minute-level reminders &amp; nightly summaries powered directly by your local Docker bridge (no Vercel cron limits).</div>
 
             <div class="grid-2">
               <div class="card">
-                <div class="card-title"><i class="fas fa-clock" style="color:#4f46e5;"></i> Scheduled Notifications</div>
+                <div class="card-title"><i class="fas fa-newspaper" style="color:#4f46e5;"></i> Daily Nightly Digest (WhatsApp Summary)</div>
+                <div class="toggle-row">
+                  <span class="toggle-label">Send Automatic Daily Summary to Owner WhatsApp</span>
+                  <div class="toggle-switch" id="dailyDigestToggle"></div>
+                </div>
+                <div class="form-group mt-12">
+                  <label>Digest Delivery Time (24h IST)</label>
+                  <input type="time" class="form-input" id="daily_digest_time" value="22:00" />
+                </div>
+                <div class="card-title mt-12"><i class="fas fa-exclamation-circle" style="color:#dc2626;"></i> Urgent Keyword Escalation</div>
+                <div class="toggle-row">
+                  <span class="toggle-label">Forward Urgent Chats to Owner WhatsApp</span>
+                  <div class="toggle-switch active" id="urgentAlertsToggle"></div>
+                </div>
+                <div class="form-group mt-12">
+                  <label>Urgent Keywords (comma-separated)</label>
+                  <input class="form-input" id="urgent_keywords" placeholder="urgent, emergency, call me, asap" />
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="saveDigestUrgentBtn"><i class="fas fa-save"></i> Save Digest &amp; Alerts</button>
+                  <button class="btn btn-wp" id="sendDigestNowBtn"><i class="fab fa-whatsapp"></i> Send Digest Now</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title"><i class="fas fa-clock" style="color:#4f46e5;"></i> Exact-Minute Scheduled Notifications</div>
                 <div class="form-group">
                   <label>Time (24h IST)</label>
                   <input type="time" class="form-input" id="notifTime" />
                 </div>
                 <div class="form-group">
                   <label>Reminder Message</label>
-                  <input class="form-input" id="notifMsg" placeholder="e.g. Check today's messages!" />
+                  <input class="form-input" id="notifMsg" placeholder="e.g. Check today's urgent messages!" />
                 </div>
                 <label class="toggle-row" style="cursor:pointer;">
                   <span class="toggle-label">Also send to my Owner WhatsApp</span>
                   <input type="checkbox" id="notifWp" style="width:18px;height:18px;" />
                 </label>
-                <button class="btn btn-primary mt-12" style="width:100%;" id="addNotifBtn">
-                  <i class="fas fa-bell"></i> Schedule Notification
-                </button>
-              </div>
-
-              <div class="card">
-                <div class="card-title"><i class="fas fa-list" style="color:#4f46e5;"></i> Active Notifications</div>
-                <div id="notifList"></div>
+                <button class="btn btn-primary mt-12" style="width:100%;" id="addNotifBtn"><i class="fas fa-bell"></i> Schedule Notification</button>
+                <div id="notifList" class="mt-12"></div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- 7. USERS & ACCESS TAB (ADMIN ONLY) -->
+        <!-- 8. USERS & ACCESS TAB (GRANULAR PERMISSIONS) -->
         <div class="tab-panel" id="tab-users">
           <div class="page-content">
-            <div class="page-title">Users &amp; Access Control</div>
-            <div class="page-subtitle">Create login IDs and passwords, and assign either Admin (full access) or User (Dashboard, Chats &amp; FAQs only).</div>
+            <div class="page-title">Users &amp; Granular Permissions</div>
+            <div class="page-subtitle">Create accounts with custom permissions. Disabling a user revokes their active browser session immediately.</div>
 
-            <div class="card" style="max-width:860px; margin-bottom:16px;">
+            <div class="card" style="max-width:880px; margin-bottom:16px;">
               <div class="card-title"><i class="fas fa-user-plus" style="color:#4f46e5;"></i> Create New Account</div>
               <div class="grid-2">
                 <div class="form-group">
@@ -506,37 +756,113 @@
                   <input type="text" class="form-input" id="newDisplayName" placeholder="e.g. Rahul Sharma" />
                 </div>
                 <div class="form-group">
-                  <label>Password (min 4 characters)</label>
+                  <label>Password (min 4 chars)</label>
                   <input type="password" class="form-input" id="newUserPassword" placeholder="Enter password" />
                 </div>
                 <div class="form-group">
                   <label>Assigned Role</label>
                   <select class="form-select" id="newUserRole">
-                    <option value="user">User (Dashboard, Chats &amp; FAQs only)</option>
+                    <option value="user">User (Granular Permissions Below)</option>
                     <option value="admin">Admin (Full Access)</option>
                   </select>
                 </div>
               </div>
-              <button class="btn btn-primary" id="createUserBtn"><i class="fas fa-plus"></i> Create Account</button>
+              <div class="perm-grid">
+                <label class="perm-check"><input type="checkbox" id="permViewChats" checked /> View All Chats</label>
+                <label class="perm-check"><input type="checkbox" id="permManualReply" checked /> Send Manual WP Replies</label>
+                <label class="perm-check"><input type="checkbox" id="permEditFaqs" checked /> Add / Delete FAQs</label>
+                <label class="perm-check"><input type="checkbox" id="permToggleBot" /> Pause / Resume Bot</label>
+              </div>
+              <button class="btn btn-primary mt-12" id="createUserBtn"><i class="fas fa-plus"></i> Create Account</button>
             </div>
 
-            <div class="card" style="max-width:860px;">
+            <div class="card" style="max-width:880px;">
               <div class="card-title"><i class="fas fa-users" style="color:#4f46e5;"></i> Assigned Accounts</div>
               <div id="usersList" class="text-muted">Loading users...</div>
             </div>
           </div>
         </div>
 
-        <!-- 8. SECURITY LOGS TAB (ADMIN ONLY) -->
+        <!-- 9. SECURITY, PRIVACY & BACKUP TAB (ADMIN ONLY) -->
         <div class="tab-panel" id="tab-security">
           <div class="page-content">
-            <div class="page-title">Security Audit Logs &amp; Maintenance</div>
-            <div class="page-subtitle">Monitor logins, blocked numbers, webhook checks, and manage stored history.</div>
+            <div class="page-title">Security, Privacy &amp; Config Backup</div>
+            <div class="page-subtitle">Dynamic login lockout, anti-spam storm breaker, PII redaction, prompt-injection shield, session revocation, and 1-click JSON backup.</div>
 
-            <div class="card">
-              <div class="card-title"><i class="fas fa-shield-alt" style="color:#4f46e5;"></i> Recent Security Events</div>
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-title"><i class="fas fa-lock" style="color:#4f46e5;"></i> Login Lockout &amp; Anti-Spam Storm Breaker</div>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label>Max Failed Login Attempts</label>
+                    <input type="number" class="form-input" id="login_max_attempts" min="2" max="20" />
+                  </div>
+                  <div class="form-group">
+                    <label>Lockout Duration (Minutes)</label>
+                    <input type="number" class="form-input" id="login_lockout_minutes" min="1" max="1440" />
+                  </div>
+                </div>
+                <div class="toggle-row">
+                  <span class="toggle-label">Anti-Spam Storm Breaker (Auto-Pause on New-Number Flood)</span>
+                  <div class="toggle-switch active" id="stormBreakerToggle"></div>
+                </div>
+                <div class="grid-2 mt-12">
+                  <div class="form-group">
+                    <label>Max New Unknown Senders</label>
+                    <input type="number" class="form-input" id="storm_max_new_senders" min="3" max="200" />
+                  </div>
+                  <div class="form-group">
+                    <label>Storm Window (Minutes)</label>
+                    <input type="number" class="form-input" id="storm_window_minutes" min="1" max="120" />
+                  </div>
+                </div>
+                <div class="toggle-row">
+                  <span class="toggle-label">Send WhatsApp Alerts to Owner on Lockout / Storm</span>
+                  <div class="toggle-switch active" id="securityAlertToggle"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title"><i class="fas fa-user-secret" style="color:#00a884;"></i> AI Privacy, Redaction &amp; Data Retention</div>
+                <div class="toggle-row">
+                  <span class="toggle-label">Mask OTPs, Passwords &amp; 12–16 Digit IDs Before Storage/AI</span>
+                  <div class="toggle-switch active" id="piiMaskingToggle"></div>
+                </div>
+                <div class="toggle-row">
+                  <span class="toggle-label">Prompt-Injection &amp; Secret Leak Shield</span>
+                  <div class="toggle-switch active" id="promptGuardToggle"></div>
+                </div>
+                <div class="form-group mt-12">
+                  <label>Blocked Topics (comma-separated topics AI must politely refuse)</label>
+                  <input class="form-input" id="blocked_topics" placeholder="e.g. bank details, home address, private passwords" />
+                </div>
+                <div class="form-group">
+                  <label>Auto-Purge Chat History Retention</label>
+                  <select class="form-select" id="retention_days">
+                    <option value="0">Keep Forever (0 days)</option>
+                    <option value="7">Auto-delete chats older than 7 days</option>
+                    <option value="30">Auto-delete chats older than 30 days</option>
+                    <option value="90">Auto-delete chats older than 90 days</option>
+                  </select>
+                </div>
+                <button class="btn btn-primary" style="width:100%;" id="saveSecurityBtn"><i class="fas fa-save"></i> Save Security &amp; Privacy Rules</button>
+              </div>
+            </div>
+
+            <div class="card mt-12">
+              <div class="card-title"><i class="fas fa-toolbox" style="color:#4f46e5;"></i> Emergency Controls &amp; 1-Click Config Backup</div>
+              <div class="flex-row">
+                <button class="btn btn-outline" id="exportBackupBtn"><i class="fas fa-download"></i> Export Config JSON</button>
+                <button class="btn btn-outline" id="importBackupBtn"><i class="fas fa-upload"></i> Import Config JSON</button>
+                <input type="file" id="importBackupFile" accept=".json" style="display:none;" />
+                <button class="btn btn-danger" id="revokeSessionsBtn"><i class="fas fa-sign-out-alt"></i> Log Out All Devices Now</button>
+                <button class="btn btn-danger" id="clearChatBtn"><i class="fas fa-trash"></i> Clear All Chat History</button>
+              </div>
+            </div>
+
+            <div class="card mt-12">
+              <div class="card-title"><i class="fas fa-shield-alt" style="color:#4f46e5;"></i> Recent Security Audit Logs</div>
               <div id="logList"></div>
-              <button class="btn btn-danger mt-12" id="clearChatBtn"><i class="fas fa-trash"></i> Clear All Chat History</button>
             </div>
           </div>
         </div>

@@ -1,10 +1,11 @@
-const { isAdminAuthenticated } = require('../lib/security');
+const { getValidatedSession } = require('../lib/security');
 const { getSupabase, getSettings } = require('../lib/supabase');
 const { getBotStatus, getTodayUsage, processIncomingMessage } = require('../lib/ai');
 
 module.exports = async function handler(req, res) {
   // Dashboard & personal test chat require owner login
-  if (!isAdminAuthenticated(req)) {
+  const session = await getValidatedSession(req);
+  if (!session) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

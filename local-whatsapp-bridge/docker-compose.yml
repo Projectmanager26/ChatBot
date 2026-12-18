@@ -8,11 +8,13 @@ services:
       - ./.sessions:/app/.sessions
     environment:
       - WHATSAPP_DEFAULT_ENGINE=NOWEB
+      - WHATSAPP_RESTART_ALL_SESSIONS=True
+      - WAHA_PRESENCE_AUTO_ONLINE=False
       - WAHA_DASHBOARD_USERNAME=admin
       - WAHA_DASHBOARD_PASSWORD=admin123
       - WAHA_API_KEY=mywahaapikey2026
       - WHATSAPP_HOOK_URL=http://waha-bridge:3002/webhook
-      - WHATSAPP_HOOK_EVENTS=message,session.status
+      - WHATSAPP_HOOK_EVENTS=message.any,session.status
     restart: unless-stopped
 
   waha-bridge:

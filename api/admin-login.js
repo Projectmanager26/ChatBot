@@ -7,6 +7,7 @@ const {
   getClientIp,
   logSecurityEvent
 } = require('../lib/security');
+const { sendOwnerAlert } = require('../lib/whatsapp');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -22,28 +23,73 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'Please enter both User ID and Password.' });
   }
 
-  // 1. Master Admin check (env var fallback so owner is never locked out)
+  const sb = getSupabase();
+  let settings = { login_max_attempts: 5, login_lockout_minutes: 15, session_version: 1, security_alert_to_owner: true, wp_owner_number: '' };
+  try {
+    const { data } = await sb
+      .from('bot_settings')
+      .select('login_max_attempts, login_lockout_minutes, session_version, security_alert_to_owner, wp_owner_number')
+      .eq('id', 1)
+      .maybeSingle();
+    if (data) settings = { ...settings, ...data };
+  } catch {}
+
+  const maxAttempts = Math.max(1, Number(settings.login_max_attempts || 5));
+  const lockoutMin = Math.max(1, Number(settings.login_lockout_minutes || 15));
+  const globalVer = Number(settings.session_version || 1);
+
+  // 1. Check Brute-Force Lockout in Supabase
+  let attemptRow = null;
+  try {
+    const { data } = await sb.from('login_attempts').select('*').eq('ip_address', ip).maybeSingle();
+    attemptRow = data;
+    if (attemptRow?.locked_until && Date.parse(attemptRow.locked_until) > Date.now()) {
+      const minsLeft = Math.ceil((Date.parse(attemptRow.locked_until) - Date.now()) / 60000);
+      return res.status(429).json({
+        error: `Too many failed login attempts. Try again in ${minsLeft} minute(s).`
+      });
+    }
+  } catch {}
+
+  const clearAttempts = async () => {
+    try {
+      await sb.from('login_attempts').delete().eq('ip_address', ip);
+    } catch {}
+  };
+
+  // 2. Master Admin Check
   if (cleanUser === masterUser && verifyAdminPassword(password)) {
-    const token = createSessionToken({ username: masterUser, role: 'admin', displayName: 'Master Admin' });
+    await clearAttempts();
+    const token = createSessionToken({
+      username: masterUser,
+      role: 'admin',
+      displayName: 'Master Admin',
+      isMaster: true,
+      globalSessionVersion: globalVer,
+      userSessionVersion: 1
+    });
     setSessionCookie(res, token);
     await logSecurityEvent('LOGIN_SUCCESS', ip, `Master admin (${masterUser}) signed in`);
     return res.status(200).json({ ok: true, user: { username: masterUser, role: 'admin', displayName: 'Master Admin' } });
   }
 
-  // 2. Database user check (app_users table)
+  // 3. Database User Check
   try {
-    const supabase = getSupabase();
-    const { data: user } = await supabase
+    const { data: user } = await sb
       .from('app_users')
       .select('*')
       .eq('username', cleanUser)
       .maybeSingle();
 
     if (user && user.is_active && verifyPasswordHash(password, user.password_hash)) {
+      await clearAttempts();
       const token = createSessionToken({
         username: user.username,
         role: user.role,
-        displayName: user.display_name || user.username
+        displayName: user.display_name || user.username,
+        isMaster: false,
+        globalSessionVersion: globalVer,
+        userSessionVersion: Number(user.session_version || 1)
       });
       setSessionCookie(res, token);
       await logSecurityEvent('LOGIN_SUCCESS', ip, `User ${user.username} (${user.role}) signed in`);
@@ -52,10 +98,37 @@ module.exports = async function handler(req, res) {
         user: { username: user.username, role: user.role, displayName: user.display_name || user.username }
       });
     }
-  } catch (err) {
-    // If app_users table isn't created yet, fall through to invalid credentials
+  } catch {}
+
+  // 4. Record Failed Attempt & Lock Out If Threshold Reached
+  const nextCount = Number(attemptRow?.failed_count || 0) + 1;
+  const shouldLock = nextCount >= maxAttempts;
+  const lockedUntil = shouldLock ? new Date(Date.now() + lockoutMin * 60 * 1000).toISOString() : null;
+  try {
+    await sb.from('login_attempts').upsert({
+      ip_address: ip,
+      failed_count: nextCount,
+      locked_until: lockedUntil,
+      updated_at: new Date().toISOString()
+    });
+  } catch {}
+
+  await logSecurityEvent(
+    shouldLock ? 'LOGIN_LOCKED' : 'LOGIN_FAILED',
+    ip,
+    `Failed login #${nextCount} for ID: ${cleanUser}${shouldLock ? ` (locked ${lockoutMin}m)` : ''}`
+  );
+
+  if (shouldLock && settings.security_alert_to_owner) {
+    await sendOwnerAlert(
+      settings,
+      `🔒 *Security Alert*: IP ${ip} was locked out for ${lockoutMin} min after ${nextCount} failed dashboard login attempts (ID: ${cleanUser}).`
+    );
   }
 
-  await logSecurityEvent('LOGIN_FAILED', ip, `Failed login attempt for ID: ${cleanUser}`);
-  return res.status(401).json({ error: 'Invalid User ID or Password.' });
+  return res.status(shouldLock ? 429 : 401).json({
+    error: shouldLock
+      ? `Too many failed attempts. Locked for ${lockoutMin} minute(s).`
+      : `Invalid User ID or Password. (${maxAttempts - nextCount} attempt(s) left)`
+  });
 };

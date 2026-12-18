@@ -1,5 +1,5 @@
 const { getSupabase } = require('../lib/supabase');
-const { isSuperAdmin } = require('../lib/security');
+const { getValidatedSession } = require('../lib/security');
 const { cleanTunnelUrl, getWahaModeAndUrl, queueWahaCommand } = require('../lib/whatsapp');
 
 function explainFetchError(err) {
@@ -15,7 +15,8 @@ function explainFetchError(err) {
 }
 
 module.exports = async function handler(req, res) {
-  if (!isSuperAdmin(req)) {
+  const session = await getValidatedSession(req);
+  if (!session || session.role !== 'admin') {
     return res.status(403).json({ error: 'Admin access required.' });
   }
 
